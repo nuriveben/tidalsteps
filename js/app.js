@@ -1,0 +1,602 @@
+/*
+ * TidalSteps — app logic
+ * Plain JavaScript, no build step. Audio is made by Strudel (@strudel/web),
+ * the official JavaScript port of TidalCycles.
+ */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const LESSONS = window.LESSONS;
+  const STORE_KEY = "tidalsteps.v1";
+
+  const SAMPLE_PACKS = [
+    "github:tidalcycles/dirt-samples",
+    "https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json",
+    "https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json",
+  ];
+
+  const PLAY_DEFAULT = `// Free play! Change anything, press Play, have fun.
+setcpm(120/4)
+
+$: s("bd*4")
+$: s("~ cp").room(0.3)
+$: s("hh*8").gain(0.4)
+$: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
+
+  /* ---------------- state ---------------- */
+  const saved = load();
+  const state = {
+    mode: "learn",
+    lesson: Math.min(saved.lesson || 0, LESSONS.length - 1),
+    done: saved.done || {},
+    codes: saved.codes || {},
+    play: saved.play || PLAY_DEFAULT,
+    hintsShown: 0,
+    playing: false,
+    pattern: null,
+    patternCode: null,
+  };
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+  }
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      lesson: state.lesson, done: state.done, codes: state.codes, play: state.play,
+    }));
+  }
+
+  /* ---------------- audio engine ---------------- */
+  let repl = null;
+  const ready = window.initStrudel({
+    prebake: () => Promise.all(SAMPLE_PACKS.map((p) => window.samples(p))),
+    onEvalError: (e) => { lastError = e; },
+  }).then((r) => {
+    repl = r;
+    setStatus("ready", "Ready");
+    return r;
+  }).catch((e) => {
+    console.error(e);
+    setStatus("", "Sound engine failed to load — check your internet connection");
+  });
+
+  function setStatus(cls, text) {
+    const el = $("engineStatus");
+    el.className = "status " + cls;
+    el.querySelector(".label").textContent = text;
+  }
+
+  let lastError = null;
+  let evalFailed = false; // while true, the previous (working) pattern keeps playing and the code error stays on screen
+  async function play() {
+    const code = editor.value;
+    if (!code.trim()) return;
+    hideMessage();
+    $("playBtn").disabled = true;
+    try {
+      await ready;
+      if (!repl) return;
+      lastError = null;
+      const pat = await repl.evaluate(code, true);
+      evalFailed = !pat;
+      if (!pat) { showError(lastError || new Error("unknown")); return; }
+      state.pattern = pat;
+      state.patternCode = code;
+      state.playing = true;
+      resetRows();
+      updatePlayButton();
+    } catch (e) {
+      showError(e);
+    } finally {
+      $("playBtn").disabled = false;
+    }
+  }
+
+  function stop() {
+    if (repl) repl.stop();
+    state.playing = false;
+    updatePlayButton();
+  }
+
+  function updatePlayButton() {
+    $("playBtn").querySelector(".txt").textContent = state.playing ? "Update" : "Play";
+    $("playBtn").querySelector(".ico").textContent = state.playing ? "⟳" : "▶";
+    if (repl) setStatus(state.playing ? "playing" : "ready", state.playing ? "Playing" : "Ready");
+  }
+
+  // Evaluate code without starting playback (used by "Check my code").
+  async function patternFor(code) {
+    if (state.pattern && state.patternCode === code) return state.pattern;
+    await ready;
+    lastError = null;
+    const pat = await repl.evaluate(code, state.playing);
+    if (!pat) throw lastError || new Error("unknown");
+    state.pattern = pat;
+    state.patternCode = code;
+    resetRows();
+    return pat;
+  }
+
+  // Strudel reports evaluation errors to the console and through its logger.
+  document.addEventListener("strudel.log", (e) => {
+    const d = e.detail || {};
+    const msg = String(d.message || "");
+    if (/\[eval\] error/.test(msg)) lastError = new Error(msg.replace(/^\[eval\] error:\s*/, ""));
+    const nf = /sound (\S+) not found/i.exec(msg);
+    if (nf && !evalFailed) showError(new Error(`sound ${nf[1]} not found`));
+  });
+
+  /* ---------------- friendly error messages ---------------- */
+  function friendly(err) {
+    const m = String((err && err.message) || err);
+    let x;
+    if ((x = /sound (\S+) not found/i.exec(m))) return `There's no sound called <b>“${esc(x[1].replace(/:.*$/, ""))}”</b>. Check the spelling, or pick a name from the Sound library.`;
+    if ((x = /(\w+) is not defined/.exec(m))) return `I don't know the word <b>“${esc(x[1])}”</b>. Check the spelling — capital and small letters matter.`;
+    if ((x = /([\w.]+) is not a function/.exec(m))) return `<b>“${esc(x[1].split(".").pop())}”</b> can't be used like that. Check the spelling, and that there's a dot <code>.</code> in front of it.`;
+    if (/Unexpected token|Unterminated|Unexpected end|missing \)|Unexpected character|Unexpected string|Unexpected number/i.test(m)) return `Some punctuation is off. Check that every <code>(</code> has a <code>)</code>, every <code>"</code> has a closing <code>"</code>, and there's a dot between instructions.`;
+    if (/\[mini\]|parse error|Expected /.test(m)) return `Something inside the quotes doesn't make sense. Check that every <code>[</code> has a <code>]</code>, every <code>&lt;</code> has a <code>&gt;</code>, and every <code>(</code> has a <code>)</code>.`;
+    if (/no code/.test(m)) return `The editor is empty — type something to play!`;
+    return `Something went wrong: <code>${esc(m)}</code>`;
+  }
+
+  function showError(err) {
+    const el = $("message");
+    el.className = "message error";
+    el.innerHTML = "😕 " + friendly(err) + (evalFailed && state.playing ? ` <span class="sub">(Your last working version keeps playing until you fix it.)</span>` : "");
+  }
+  function showInfo(html) {
+    const el = $("message");
+    el.className = "message info";
+    el.innerHTML = html;
+  }
+  function hideMessage() { $("message").className = "message hidden"; }
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  /* ---------------- editor ---------------- */
+  const editor = $("code");
+
+  function highlight(code) {
+    const re = /(\/\/[^\n]*)|("[^"\n]*"?|'[^'\n]*'?|`[^`]*`?)|(\$:|_\$:)|(\b\d*\.?\d+\b)|([A-Za-z_]\w*)(?=\s*\()/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      if (m[1]) out += `<span class="tk-com">${esc(m[1])}</span>`;
+      else if (m[2]) out += `<span class="tk-str">${esc(m[2]).replace(/([\[\]~*?|,!@]|&lt;|&gt;|\(|\))/g, '<span class="tk-mini">$1</span>')}</span>`;
+      else if (m[3]) out += `<span class="tk-op">${m[3]}</span>`;
+      else if (m[4]) out += `<span class="tk-num">${m[4]}</span>`;
+      else if (m[5]) out += `<span class="tk-fn">${m[5]}</span>`;
+      last = re.lastIndex;
+    }
+    out += esc(code.slice(last));
+    return out + "\n";
+  }
+
+  function refreshEditor() {
+    $("highlight").innerHTML = highlight(editor.value);
+    editor.style.height = "auto";
+    editor.style.height = Math.max(150, editor.scrollHeight) + "px";
+  }
+
+  function setCode(code) {
+    editor.value = code;
+    refreshEditor();
+    updateTidal();
+  }
+
+  let saveTimer;
+  editor.addEventListener("input", () => {
+    refreshEditor();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      if (state.mode === "learn") state.codes[LESSONS[state.lesson].id] = editor.value;
+      else state.play = editor.value;
+      save();
+      updateTidal();
+    }, 300);
+  });
+
+  editor.addEventListener("keydown", (e) => {
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key === "Enter") { e.preventDefault(); play(); }
+    else if (mod && e.key === ".") { e.preventDefault(); stop(); }
+    else if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      document.execCommand("insertText", false, "  ");
+    }
+  });
+  window.addEventListener("resize", refreshEditor);
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === ".") { e.preventDefault(); stop(); }
+  });
+
+  $("playBtn").onclick = play;
+  $("stopBtn").onclick = stop;
+  $("resetCodeBtn").onclick = () => {
+    const code = state.mode === "learn" ? LESSONS[state.lesson].code : PLAY_DEFAULT;
+    setCode(code);
+    if (state.mode === "learn") delete state.codes[LESSONS[state.lesson].id];
+    else state.play = code;
+    save();
+    if (state.playing) play();
+  };
+
+  /* ---------------- visualiser ---------------- */
+  const canvas = $("viz");
+  const ctx2d = canvas.getContext("2d");
+  let rows = new Map();
+  const resetRows = () => { rows = new Map(); };
+  const PALETTE = ["#16c2a8", "#f5b14c", "#6fc3ff", "#ff8fb3", "#a7e86b", "#c79bff", "#ff9f6b", "#5fd3d3", "#e6e36b", "#ff6b6b"];
+
+  function labelOf(v) {
+    if (v == null || typeof v !== "object") return String(v);
+    if (v.note !== undefined) return `${v.note}${v.s ? " · " + v.s : ""}`;
+    if (v.s) return v.s + (v.n ? ":" + v.n : "");
+    if (v.n !== undefined) return "n " + v.n;
+    return "?";
+  }
+  function rowKey(v) {
+    if (v && typeof v === "object") {
+      if (v.note !== undefined) return "note:" + (v.s || "");
+      if (v.s) return v.s;
+    }
+    return "other";
+  }
+  function rowName(key) { return key.startsWith("note:") ? "♪ " + (key.slice(5) || "notes") : key; }
+
+  function draw() {
+    requestAnimationFrame(draw);
+    const dpr = window.devicePixelRatio || 1;
+    const W = canvas.clientWidth;
+    const labelW = 78;
+    let haps = [];
+    let cyc = 0;
+    if (state.pattern) {
+      try {
+        cyc = state.playing && repl ? repl.scheduler.now() : 0;
+        const c0 = Math.floor(cyc);
+        haps = state.pattern.queryArc(c0, c0 + 1).filter((h) => h.whole && h.hasOnset());
+        for (const h of haps) {
+          const k = rowKey(h.value);
+          if (!rows.has(k) && rows.size < 10) rows.set(k, rows.size);
+        }
+      } catch { haps = []; }
+    }
+    const rowH = 24;
+    const H = Math.max(110, rows.size * rowH + 28);
+    if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
+      canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.height = H + "px";
+    }
+    const g = ctx2d;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const gx = labelW, gw = W - labelW - 10, top = 8;
+
+    // beat grid (quarters)
+    g.strokeStyle = "rgba(255,255,255,0.07)";
+    g.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const x = gx + (gw * i) / 4;
+      g.beginPath(); g.moveTo(x, top); g.lineTo(x, H - 18); g.stroke();
+    }
+    g.fillStyle = "#6b8a91";
+    g.font = "11px system-ui";
+    g.fillText("start of cycle", gx, H - 5);
+    g.textAlign = "right"; g.fillText("end", gx + gw, H - 5); g.textAlign = "left";
+
+    if (!state.pattern) {
+      g.fillStyle = "#8eaab0"; g.font = "14px system-ui";
+      g.fillText("Press ▶ Play to see your pattern here", gx, H / 2);
+      return;
+    }
+
+    // row labels
+    g.font = "12px ui-monospace, Menlo, monospace";
+    for (const [k, i] of rows) {
+      g.fillStyle = PALETTE[i % PALETTE.length];
+      g.fillText(rowName(k).slice(0, 10), 6, top + i * rowH + 16);
+    }
+
+    const c0 = Math.floor(cyc);
+    for (const h of haps) {
+      const i = rows.get(rowKey(h.value));
+      if (i === undefined) continue;
+      const b = h.whole.begin.valueOf() - c0, e = h.whole.end.valueOf() - c0;
+      const x = gx + b * gw, w = Math.max(3, (e - b) * gw - 2);
+      const y = top + i * rowH + 2;
+      const active = state.playing && cyc - c0 >= b && cyc - c0 < e;
+      const col = PALETTE[i % PALETTE.length];
+      g.globalAlpha = active ? 1 : 0.45;
+      if (active) { g.shadowColor = col; g.shadowBlur = 14; }
+      g.fillStyle = col;
+      roundRect(g, x, y, w, rowH - 5, 4);
+      g.shadowBlur = 0;
+      g.globalAlpha = 1;
+      if (w > 34) {
+        g.fillStyle = "#071a1f";
+        g.font = "11px ui-monospace, Menlo, monospace";
+        g.fillText(labelOf(h.value).slice(0, Math.floor(w / 7)), x + 4, y + 13);
+      }
+    }
+
+    if (state.playing) {
+      const px = gx + (cyc - c0) * gw;
+      g.strokeStyle = "#fff"; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(px, top - 2); g.lineTo(px, H - 18); g.stroke();
+      g.fillStyle = "#8eaab0"; g.font = "11px system-ui"; g.textAlign = "right";
+      g.fillText("cycle " + (c0 + 1), W - 10, H - 5 - 12); g.textAlign = "left";
+    }
+  }
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill();
+  }
+  requestAnimationFrame(draw);
+
+  /* ---------------- lessons ---------------- */
+  function renderNav() {
+    const nav = $("lessonNav");
+    nav.innerHTML = "";
+    let chapter = null;
+    LESSONS.forEach((l, i) => {
+      if (l.chapter !== chapter) {
+        chapter = l.chapter;
+        const h = document.createElement("div");
+        h.className = "chapter"; h.textContent = chapter;
+        nav.appendChild(h);
+      }
+      const b = document.createElement("button");
+      b.className = "lesson-link" + (state.done[l.id] ? " done" : "") + (state.mode === "learn" && i === state.lesson ? " active" : "");
+      b.innerHTML = `<span class="num">${state.done[l.id] ? "✓" : i + 1}</span><span>${esc(l.title)}</span>`;
+      b.onclick = () => { setMode("learn"); openLesson(i); $("sidebar").classList.remove("open"); };
+      nav.appendChild(b);
+    });
+    const n = Object.keys(state.done).filter((id) => LESSONS.some((l) => l.id === id)).length;
+    $("progressText").textContent = `${n} of ${LESSONS.length} steps done`;
+    $("progressFill").style.width = (100 * n) / LESSONS.length + "%";
+  }
+
+  function glossarize(html) {
+    return html.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, shown, term) => {
+      const key = (term || shown).toLowerCase();
+      const tip = window.GLOSSARY[key];
+      return tip ? `<dfn tabindex="0" data-tip="${esc(tip)}">${shown}</dfn>` : shown;
+    });
+  }
+
+  function openLesson(i) {
+    stop();
+    state.lesson = i;
+    state.hintsShown = 0;
+    state.pattern = null;
+    const l = LESSONS[i];
+    $("lessonCrumb").textContent = `${l.chapter} · Step ${i + 1} of ${LESSONS.length}`;
+    $("lessonTitle").textContent = l.title;
+    $("lessonBody").innerHTML = glossarize(l.body);
+    $("challengeGoal").innerHTML = l.goal;
+    $("hints").innerHTML = "";
+    $("hintBtn").classList.toggle("hidden", !l.hints.length);
+    $("feedback").className = "feedback hidden";
+    $("nextBtn").classList.toggle("hidden", !state.done[l.id] || i === LESSONS.length - 1);
+    hideMessage();
+    setCode(state.codes[l.id] ?? l.code);
+    save();
+    renderNav();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  $("hintBtn").onclick = () => {
+    const l = LESSONS[state.lesson];
+    if (state.hintsShown >= l.hints.length) return;
+    const li = document.createElement("li");
+    li.innerHTML = l.hints[state.hintsShown++];
+    $("hints").appendChild(li);
+    if (state.hintsShown >= l.hints.length) $("hintBtn").classList.add("hidden");
+  };
+
+  $("checkBtn").onclick = async () => {
+    const l = LESSONS[state.lesson];
+    const fb = $("feedback");
+    const code = editor.value;
+    let result;
+    try {
+      const pat = await patternFor(code);
+      result = l.check(makeCtx(code, pat));
+    } catch (e) {
+      showError(e);
+      fb.className = "feedback notyet";
+      fb.innerHTML = "Fix the problem above first, then check again.";
+      return;
+    }
+    if (result === true) {
+      const first = !state.done[l.id];
+      state.done[l.id] = true;
+      save(); renderNav();
+      const last = state.lesson === LESSONS.length - 1;
+      fb.className = "feedback good";
+      fb.innerHTML = last
+        ? "🎉 <b>You did it — you finished every step!</b> You now know the core of TidalCycles. Keep exploring in <b>Free play</b>, and share what you make with the Tidal community at <a href=\"https://club.tidalcycles.org\" target=\"_blank\" rel=\"noopener\">club.tidalcycles.org</a>."
+        : "🎉 <b>Nailed it!</b> " + (first ? "Step complete." : "Still works!") + " Keep playing with it, or move on when you're ready.";
+      $("nextBtn").classList.toggle("hidden", last);
+      toast(last ? "🏆 Course complete!" : "🎉 Step complete!");
+      if (!state.playing) play();
+    } else {
+      fb.className = "feedback notyet";
+      fb.innerHTML = "Not quite yet: " + esc(result || "keep trying!");
+    }
+  };
+
+  $("nextBtn").onclick = () => openLesson(Math.min(state.lesson + 1, LESSONS.length - 1));
+
+  function makeCtx(code, pat) {
+    const events = (from = 0, to = 1) => {
+      try {
+        return pat.queryArc(from, to)
+          .filter((h) => h.whole && h.hasOnset())
+          .map((h) => ({
+            value: h.value && typeof h.value === "object" ? h.value : { raw: h.value },
+            begin: h.whole.begin.valueOf(),
+            end: h.whole.end.valueOf(),
+          }));
+      } catch { return []; }
+    };
+    const clean = window.stripComments(code);
+    return {
+      code: clean,
+      events,
+      sounds: (from, to) => new Set(events(from, to).map((e) => e.value.s).filter(Boolean)),
+      strings: () => (clean.match(/"[^"]*"|'[^']*'|`[^`]*`/g) || []).map((s) => s.slice(1, -1)),
+    };
+  }
+
+  function toast(text) {
+    const t = $("toast");
+    t.textContent = text;
+    t.classList.remove("hidden");
+    t.style.animation = "none"; void t.offsetWidth; t.style.animation = "";
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => t.classList.add("hidden"), 2200);
+  }
+
+  /* ---------------- Tidal translation panel ---------------- */
+  function updateTidal() {
+    const code = editor.value;
+    const l = LESSONS[state.lesson];
+    if (state.mode === "learn" && code.trim() === l.code.trim()) {
+      $("tidalCode").textContent = l.tidal;
+      $("tidalNote").textContent = l.tidalNote || "This is exactly the example above, written for TidalCycles.";
+      return;
+    }
+    const r = window.toTidal(code);
+    $("tidalCode").textContent = r.ok ? r.code : "-- " + r.error;
+    $("tidalNote").textContent = r.ok
+      ? "Your code, translated automatically. Paste it into Tidal (running with SuperCollider + SuperDirt) and evaluate each line."
+      : "Automatic translation only covers the things taught in these lessons.";
+  }
+  $("copyTidalBtn").onclick = () => copy($("tidalCode").textContent, "Tidal code copied!");
+
+  async function copy(text, msg) {
+    try { await navigator.clipboard.writeText(text); toast(msg); }
+    catch { prompt("Copy this:", text); }
+  }
+
+  /* ---------------- sound library ---------------- */
+  function renderLibrary() {
+    const root = $("soundList");
+    for (const grp of window.SOUNDS) {
+      const h = document.createElement("div");
+      h.className = "sound-group"; h.textContent = grp.group;
+      root.appendChild(h);
+      for (const name of grp.items) {
+        const w = document.createElement("span");
+        w.className = "sound";
+        const b = document.createElement("button");
+        b.textContent = name; b.title = "Listen to " + name;
+        b.onclick = () => preview(name);
+        const a = document.createElement("button");
+        a.className = "add"; a.textContent = "+"; a.title = "Add " + name + " to your code";
+        a.onclick = () => insertSound(name, grp.group.startsWith("Synths"));
+        w.append(b, a);
+        root.appendChild(w);
+      }
+    }
+    const gl = $("glossaryList");
+    for (const [k, v] of Object.entries(window.GLOSSARY)) {
+      gl.insertAdjacentHTML("beforeend", `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`);
+    }
+  }
+
+  async function preview(name) {
+    await ready;
+    try {
+      const ac = window.getAudioContext();
+      if (ac.state !== "running") await ac.resume();
+      const isSynth = ["sine", "triangle", "square", "sawtooth", "white", "pink", "brown"].includes(name);
+      const tonal = isSynth || ["piano", "superpiano"].includes(name);
+      const value = tonal ? { s: name, note: "c4", gain: 0.6 } : { s: name, n: 0 };
+      await window.superdough(value, ac.currentTime + 0.05, isSynth ? 0.4 : 1);
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  function insertSound(name, isSynth) {
+    const start = editor.selectionStart;
+    const before = editor.value.slice(0, start);
+    const quotes = (before.match(/"/g) || []).length;
+    editor.focus();
+    if (quotes % 2 === 1 && !isSynth) {
+      // cursor is inside a "pattern": add the name at the cursor
+      const pad = /\s$|"$/.test(before) ? "" : " ";
+      document.execCommand("insertText", false, pad + name + " ");
+    } else {
+      let code = editor.value.replace(/\s+$/, "");
+      if (code && !/^\s*\$:/m.test(code)) {
+        // turn the existing single pattern into a layer so both play
+        code = code.replace(/^(?!\s*(\/\/|set|$))/m, "$: ");
+      }
+      const line = isSynth ? `$: note("c3 e3 g3 c4").s("${name}")` : `$: s("${name}*4")`;
+      editor.value = (code ? code + "\n" : "") + line;
+      editor.dispatchEvent(new Event("input"));
+    }
+    refreshEditor();
+    showInfo(`Added <code>${esc(name)}</code>. Press <b>▶ Play</b> to hear it.`);
+  }
+
+  /* ---------------- modes, sharing ---------------- */
+  function setMode(mode) {
+    if (state.mode === mode) return;
+    stop();
+    state.mode = mode;
+    state.pattern = null;
+    document.querySelectorAll(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    $("lessonPanel").classList.toggle("hidden", mode !== "learn");
+    $("challengePanel").classList.toggle("hidden", mode !== "learn");
+    $("playPanel").classList.toggle("hidden", mode !== "play");
+    hideMessage();
+    if (mode === "play") setCode(state.play);
+    else openLesson(state.lesson);
+    renderNav();
+  }
+  document.querySelectorAll(".mode").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+  $("homeLink").onclick = (e) => { e.preventDefault(); setMode("learn"); };
+  $("menuBtn").onclick = () => $("sidebar").classList.toggle("open");
+
+  const b64 = {
+    enc: (s) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""),
+    dec: (s) => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))),
+  };
+  $("shareBtn").onclick = () => {
+    const url = location.origin + location.pathname + "#code=" + b64.enc(editor.value);
+    copy(url, "Share link copied!");
+  };
+  $("downloadBtn").onclick = () => {
+    const t = window.toTidal(editor.value);
+    const text = `// ---- Strudel / TidalSteps ----\n${editor.value}\n\n-- ---- TidalCycles ----\n${t.ok ? t.code : "-- " + t.error}\n`;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "my-pattern.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  $("resetProgress").onclick = () => {
+    if (!confirm("Forget all your progress and edited code? This can't be undone.")) return;
+    state.done = {}; state.codes = {}; state.play = PLAY_DEFAULT; state.lesson = 0;
+    save();
+    state.mode = "learn";
+    openLesson(0);
+  };
+
+  /* ---------------- start ---------------- */
+  renderLibrary();
+  const shared = /#code=([\w-]+)/.exec(location.hash);
+  if (shared) {
+    try { state.play = b64.dec(shared[1]); } catch {}
+    history.replaceState(null, "", location.pathname);
+    state.mode = "learn";
+    setMode("play");
+  } else {
+    openLesson(state.lesson);
+  }
+})();

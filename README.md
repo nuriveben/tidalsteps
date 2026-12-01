@@ -1,0 +1,70 @@
+# TidalSteps 🌊
+
+**Learn to make music with code, one small step at a time.**
+
+TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://tidalcycles.org) and algorithmic music. You don't need any coding experience, and you don't need to install anything. Open the page, press Play, and start making music.
+
+- **20 short steps** in 7 chapters, from your first drum hit to a full track
+- **Learn by doing.** Every step has a small challenge that the app checks for you, with hints if you get stuck
+- **See what you hear.** A live picture shows every sound in the cycle as it plays
+- **Plain-language explanations.** Words like *cycle* or *pattern* show a short explanation when you hover over them
+- **Friendly error messages.** "There's no sound called 'bdx'" instead of a stack trace
+- **Built for real Tidal.** Each step shows the same code in TidalCycles (Haskell) syntax, and your own code is translated automatically, so you can take it to Tidal + SuperCollider when you're ready
+- **Free play mode** with a sound library, auto-save, share links and download
+
+## How it works
+
+TidalSteps runs on [Strudel](https://strudel.cc), the official JavaScript port of TidalCycles made by the Tidal community. Strudel uses the same pattern engine and the same mini-notation (`"bd [sd sd] <hh cp>"`), but it runs in the browser. That means beginners can start in seconds without installing Haskell, SuperCollider and SuperDirt.
+
+| You write (Strudel)                        | Tidal equivalent                              |
+| ------------------------------------------ | --------------------------------------------- |
+| `s("bd sd")`                               | `d1 $ s "bd sd"`                              |
+| `$: s("bd*4")` (several lines)             | `d1`, `d2`, `d3` …                            |
+| `.room(0.5)`                               | `# room 0.5`                                  |
+| `.fast(2)`                                 | `fast 2 $ …`                                  |
+| `.every(4, rev)`                           | `every 4 rev $ …`                             |
+| `setcpm(120/4)`                            | `setcps (120/60/4)`                           |
+
+## Run it
+
+There's no build step. It's plain HTML, CSS and JavaScript.
+
+```bash
+node scripts/serve.mjs
+```
+
+Then open http://localhost:5173. Any static file server works, for example `npx serve` or `python3 -m http.server`.
+
+An internet connection is needed. Strudel and the sample packs load from public CDNs (unpkg and GitHub).
+
+### Publish it for free
+
+Because it's a static site, you can host it anywhere for free:
+
+- **GitHub Pages:** push the folder to a GitHub repo, then go to *Settings → Pages → Deploy from branch*
+- **Netlify / Cloudflare Pages / Codeberg Pages:** drag and drop the folder, or connect the repo
+
+## Project layout
+
+```
+index.html        page structure
+css/style.css     all styling
+js/lessons.js     the course: lessons, glossary, sound library  ← edit this to add lessons
+js/tidal.js       Strudel → TidalCycles translator
+js/app.js         editor, audio engine, visualiser, progress, checks
+scripts/serve.mjs tiny local web server
+```
+
+## Contributing
+
+Lessons are plain data in [`js/lessons.js`](js/lessons.js), so you can add or improve a lesson without knowing how the rest of the app works. See [CONTRIBUTING.md](CONTRIBUTING.md). Translations, new lessons, better explanations and bug reports are all welcome.
+
+## Credits and license
+
+- [TidalCycles](https://tidalcycles.org) by Alex McLean and contributors
+- [Strudel](https://strudel.cc) by Felix Roos, Alex McLean and contributors (AGPL-3.0)
+- Samples: [Dirt-Samples](https://github.com/tidalcycles/Dirt-Samples), [tidal-drum-machines](https://github.com/ritchse/tidal-drum-machines) and the Strudel piano, loaded from their public repositories
+
+TidalSteps is released under the **GNU Affero General Public License v3.0 or later** (see [LICENSE](LICENSE)), the same license as Strudel. You can use, change and share it freely. If you publish a changed version, including as a website, you must share your source code under the same license.
+
+**Music you make with TidalSteps is yours.** The license covers the app's code, not the music you create with it.
