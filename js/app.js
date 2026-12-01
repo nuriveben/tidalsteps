@@ -30,6 +30,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     done: saved.done || {},
     codes: saved.codes || {},
     play: saved.play || PLAY_DEFAULT,
+    output: saved.output === "superdirt" ? "superdirt" : "browser", // where the sound comes out
     hintsShown: 0,
     playing: false,
     pattern: null,
@@ -41,7 +42,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   }
   function save() {
     localStorage.setItem(STORE_KEY, JSON.stringify({
-      lesson: state.lesson, done: state.done, codes: state.codes, play: state.play,
+      lesson: state.lesson, done: state.done, codes: state.codes, play: state.play, output: state.output,
     }));
   }
 
@@ -75,8 +76,8 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     try {
       await ready;
       if (!repl) return;
-      lastError = null;
-      const pat = await repl.evaluate(code, true);
+      if (state.output === "superdirt" && !(await ensureDirt())) return;
+      const pat = await evalCode(code, true);
       evalFailed = !pat;
       if (!pat) { showError(lastError || new Error("unknown")); return; }
       state.pattern = pat;
@@ -103,12 +104,30 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     if (repl) setStatus(state.playing ? "playing" : "ready", state.playing ? "Playing" : "Ready");
   }
 
+  // Evaluate code and (if start) play it — in the browser, or through SuperDirt.
+  async function evalCode(code, start) {
+    lastError = null;
+    const toDirt = state.output === "superdirt";
+    const pat = await repl.evaluate(code, start && !toDirt);
+    if (pat && start && toDirt) await repl.setPattern(window.SuperDirt.route(pat), true);
+    return pat;
+  }
+
+  async function ensureDirt() {
+    try {
+      await window.SuperDirt.connect();
+      return true;
+    } catch {
+      showError(new Error("superdirt-offline"));
+      return false;
+    }
+  }
+
   // Evaluate code without starting playback (used by "Check my code").
   async function patternFor(code) {
     if (state.pattern && state.patternCode === code) return state.pattern;
     await ready;
-    lastError = null;
-    const pat = await repl.evaluate(code, state.playing);
+    const pat = await evalCode(code, state.playing);
     if (!pat) throw lastError || new Error("unknown");
     state.pattern = pat;
     state.patternCode = code;
@@ -129,6 +148,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   function friendly(err) {
     const m = String((err && err.message) || err);
     let x;
+    if (m === "superdirt-offline") return `I can't reach SuperDirt. Is SuperCollider running <code>SuperDirt.start</code>, and is <code>npx @strudel/osc</code> open in a Terminal? <button class="link-btn" data-open-dirt-help>Show me how</button> — or switch <b>Sound</b> back to <b>Browser</b>.`;
     if ((x = /sound (\S+) not found/i.exec(m))) return `There's no sound called <b>“${esc(x[1].replace(/:.*$/, ""))}”</b>. Check the spelling, or pick a name from the Sound library.`;
     if ((x = /(\w+) is not defined/.exec(m))) return `I don't know the word <b>“${esc(x[1])}”</b>. Check the spelling — capital and small letters matter.`;
     if ((x = /([\w.]+) is not a function/.exec(m))) return `<b>“${esc(x[1].split(".").pop())}”</b> can't be used like that. Check the spelling, and that there's a dot <code>.</code> in front of it.`;
@@ -514,6 +534,10 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       const isSynth = ["sine", "triangle", "square", "sawtooth", "white", "pink", "brown"].includes(name);
       const tonal = isSynth || ["piano", "superpiano"].includes(name);
       const value = tonal ? { s: name, note: "c4", gain: 0.6 } : { s: name, n: 0 };
+      if (state.output === "superdirt") {
+        if (await ensureDirt()) window.SuperDirt.playNow(value);
+        return;
+      }
       await window.superdough(value, ac.currentTime + 0.05, isSynth ? 0.4 : 1);
     } catch (e) {
       showError(e);
@@ -543,13 +567,63 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     showInfo(`Added <code>${esc(name)}</code>. Press <b>▶ Play</b> to hear it.`);
   }
 
+  /* ---------------- sound output: browser or SuperDirt ---------------- */
+  const dirtDialog = $("dirtHelp");
+  const DIRT_TEXT = {
+    off: "Not connected",
+    connecting: "Connecting…",
+    connected: "✓ Connected — press Play and the sound comes from SuperDirt",
+    error: "✗ Can't reach the bridge on ws://localhost:8080 — check steps 2 and 3",
+  };
+  function renderOutput() {
+    document.querySelectorAll("[data-out]").forEach((b) => b.classList.toggle("active", b.dataset.out === state.output));
+    const s = window.SuperDirt.status;
+    const dot = $("outputDot");
+    dot.className = "out-dot " + (state.output === "superdirt" ? s : "browser");
+    dot.title = state.output === "superdirt" ? "SuperDirt: " + DIRT_TEXT[s] : "Playing in the browser";
+    $("dirtStatus").textContent = DIRT_TEXT[s];
+    $("dirtStatus").className = "dirt-status " + s;
+  }
+  window.SuperDirt.onStatus(renderOutput);
+
+  async function setOutput(out) {
+    if (out === state.output) return;
+    const wasPlaying = state.playing;
+    stop();
+    state.output = out;
+    save();
+    renderOutput();
+    if (out === "superdirt") {
+      const ok = await ensureDirt();
+      if (!ok) { dirtDialog.showModal(); return; }
+      showInfo("🔊 Sound now comes from <b>SuperDirt</b>. The picture and the challenges work exactly the same.");
+    } else {
+      window.SuperDirt.disconnect();
+      showInfo("🔈 Sound now plays in the <b>browser</b>.");
+    }
+    if (wasPlaying) play();
+  }
+  document.querySelectorAll("[data-out]").forEach((b) => (b.onclick = () => setOutput(b.dataset.out)));
+  $("dirtHelpBtn").onclick = () => dirtDialog.showModal();
+  $("dirtConnectBtn").onclick = async () => {
+    if (state.output !== "superdirt") { state.output = "superdirt"; save(); }
+    if (await ensureDirt()) { hideMessage(); renderOutput(); setTimeout(() => dirtDialog.close(), 900); }
+    renderOutput();
+  };
+  $("dirtCloseBtn").onclick = () => dirtDialog.close();
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-open-dirt-help]")) dirtDialog.showModal();
+    const cp = e.target.closest("[data-copy]");
+    if (cp) copy(cp.dataset.copy, "Copied!");
+  });
+
   /* ---------------- modes, sharing ---------------- */
   function setMode(mode) {
     if (state.mode === mode) return;
     stop();
     state.mode = mode;
     state.pattern = null;
-    document.querySelectorAll(".mode").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
+    document.querySelectorAll(".mode[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === mode));
     $("lessonPanel").classList.toggle("hidden", mode !== "learn");
     $("challengePanel").classList.toggle("hidden", mode !== "learn");
     $("playPanel").classList.toggle("hidden", mode !== "play");
@@ -558,7 +632,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     else openLesson(state.lesson);
     renderNav();
   }
-  document.querySelectorAll(".mode").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+  document.querySelectorAll(".mode[data-mode]").forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
   $("homeLink").onclick = (e) => { e.preventDefault(); setMode("learn"); };
   $("menuBtn").onclick = () => $("sidebar").classList.toggle("open");
 
@@ -590,6 +664,8 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
 
   /* ---------------- start ---------------- */
   renderLibrary();
+  renderOutput();
+  if (state.output === "superdirt") window.SuperDirt.connect().catch(() => {});
   const shared = /#code=([\w-]+)/.exec(location.hash);
   if (shared) {
     try { state.play = b64.dec(shared[1]); } catch {}

@@ -195,6 +195,36 @@ dfn:hover::after, dfn:focus::after {
 .glossary dt { font-weight: 700; margin-top: .6rem; font-size: .9rem; color: var(--accent); }
 .glossary dd { margin: .1rem 0 0; font-size: .85rem; color: var(--muted); }
 
+/* ---------- sound output switch ---------- */
+.output { display: flex; align-items: center; gap: .25rem; background: var(--panel); padding: .2rem .25rem .2rem .7rem; border-radius: 999px; }
+.out-label { font-size: .8rem; color: var(--muted); margin-right: .2rem; }
+.out-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: .2rem; }
+.out-dot.browser, .out-dot.connected { background: var(--good); }
+.out-dot.connecting { background: var(--accent2); }
+.out-dot.error, .out-dot.off { background: var(--danger); }
+.out-help { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font-weight: 700; }
+.out-help:hover { color: var(--text); border-color: var(--accent); }
+.message .link-btn { color: #ffc1c1; }
+
+.dirt-dialog {
+  max-width: 620px; width: calc(100% - 2rem);
+  background: var(--bg2); color: var(--text);
+  border: 1px solid var(--line); border-radius: 16px; padding: 1.4rem 1.6rem;
+  box-shadow: 0 30px 80px rgba(0,0,0,.6);
+}
+.dirt-dialog::backdrop { background: rgba(3, 8, 10, .7); backdrop-filter: blur(3px); }
+.dirt-dialog h2 { margin: 0 0 .5rem; }
+.dirt-dialog p { margin: .4rem 0; }
+.steps { padding-left: 1.3rem; }
+.steps li { margin: .7rem 0; }
+.cmd { display: flex; align-items: center; justify-content: space-between; gap: .5rem; background: var(--code-bg); border-radius: 8px; padding: .45rem .5rem .45rem .8rem; margin: .4rem 0 0; color: #bff3ea; }
+.dirt-status { margin: .8rem 0 .2rem; padding: .55rem .8rem; border-radius: 8px; font-size: .92rem; background: var(--panel); }
+.dirt-status.connected { background: rgba(95,211,141,.14); color: #c9f5d9; }
+.dirt-status.error { background: rgba(255,107,107,.12); color: #ffc1c1; }
+.dirt-notes { margin-top: 1rem; font-size: .9rem; color: var(--muted); }
+.dirt-notes summary { cursor: pointer; color: var(--text); }
+.dirt-notes code { background: var(--panel2); padding: .05rem .3rem; border-radius: 4px; color: #bff3ea; }
+
 /* ---------- toast ---------- */
 .toast {
   position: fixed; bottom: 1.4rem; left: 50%; transform: translateX(-50%);
@@ -222,4 +252,6 @@ dfn:hover::after, dfn:focus::after {
   .sidebar.open { transform: none; }
   .kbd-hint { display: none; }
   .brand span { display: none; }
+  .out-label, .status .label { display: none; }
+  .topbar { gap: .5rem; flex-wrap: wrap; }
 }

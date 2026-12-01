@@ -25,6 +25,21 @@ TidalSteps runs on [Strudel](https://strudel.cc), the official JavaScript port o
 | `.every(4, rev)`                           | `every 4 rev $ …`                             |
 | `setcpm(120/4)`                            | `setcps (120/60/4)`                           |
 
+## Play through real SuperDirt (optional)
+
+By default the sound plays in the browser. Switch **Sound → SuperDirt** in the top bar to send every note to [SuperDirt](https://github.com/musikinformatik/SuperDirt), the sound engine TidalCycles uses, so you can use your own SuperCollider setup, samples and audio interface:
+
+```
+TidalSteps (browser) ──WebSocket :8080──▶ npx @strudel/osc ──OSC :57120──▶ SuperDirt
+```
+
+1. Install SuperCollider and SuperDirt ([TidalCycles install guide](https://tidalcycles.org/docs/getting-started/)). You don't need Haskell for this mode.
+2. In SuperCollider, run `SuperDirt.start;`
+3. In a terminal, run `npx @strudel/osc` (Strudel's official bridge) and leave it open.
+4. In TidalSteps, choose **Sound → SuperDirt** and press Play.
+
+Browser synths are swapped for the closest SuperDirt synths (`sawtooth` → `supersaw`, `square` → `supersquare`, `triangle`/`sine`/`piano` → `superpiano`). `.bank()` drum machines are browser-only, so SuperDirt plays the plain sample instead. Use Chrome, Edge or Firefox; Safari may block a website from connecting to `localhost`.
+
 ## Run it
 
 There's no build step. It's plain HTML, CSS and JavaScript.
@@ -51,6 +66,7 @@ index.html        page structure
 css/style.css     all styling
 js/lessons.js     the course: lessons, glossary, sound library  ← edit this to add lessons
 js/tidal.js       Strudel → TidalCycles translator
+js/superdirt.js   optional output to SuperDirt via the @strudel/osc bridge
 js/app.js         editor, audio engine, visualiser, progress, checks
 scripts/serve.mjs tiny local web server
 ```

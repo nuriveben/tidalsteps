@@ -21,6 +21,13 @@
       <button class="mode active" data-mode="learn">Lessons</button>
       <button class="mode" data-mode="play">Free play</button>
     </nav>
+    <div class="output" role="group" aria-label="Where the sound comes from">
+      <span class="out-label">Sound</span>
+      <span class="out-dot browser" id="outputDot"></span>
+      <button class="mode" data-out="browser">Browser</button>
+      <button class="mode" data-out="superdirt">SuperDirt</button>
+      <button class="out-help" id="dirtHelpBtn" title="How to play through SuperDirt" aria-label="SuperDirt setup help">?</button>
+    </div>
     <div class="status" id="engineStatus"><span class="dot"></span><span class="label">Loading sounds…</span></div>
   </header>
 
@@ -116,10 +123,48 @@
     </aside>
   </div>
 
+  <dialog class="dirt-dialog" id="dirtHelp">
+    <h2>🔊 Play through SuperDirt</h2>
+    <p>SuperDirt is the sound engine that TidalCycles uses. Switch to it to hear your patterns with your own SuperCollider setup, your own samples and your audio interface. Everything else in TidalSteps works the same.</p>
+    <p class="sub">You only need this if you want it. The lessons sound great in the browser too.</p>
+    <ol class="steps">
+      <li>
+        <b>Install SuperCollider and SuperDirt</b> (one time). Follow the
+        <a href="https://tidalcycles.org/docs/getting-started/" target="_blank" rel="noopener">TidalCycles install guide</a>.
+        For this mode you only need SuperCollider and SuperDirt; you don't need Haskell.
+      </li>
+      <li>
+        <b>Start SuperDirt.</b> Open SuperCollider, type this, put your cursor on it and press <b>Ctrl/⌘ + Enter</b>:
+        <pre class="cmd"><code>SuperDirt.start;</code><button class="btn ghost small" data-copy="SuperDirt.start;">Copy</button></pre>
+      </li>
+      <li>
+        <b>Start the bridge.</b> Browsers can't talk to SuperDirt directly, so a tiny helper passes the messages on.
+        Install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, open Terminal, run this and leave the window open:
+        <pre class="cmd"><code>npx @strudel/osc</code><button class="btn ghost small" data-copy="npx @strudel/osc">Copy</button></pre>
+      </li>
+      <li><b>Connect</b>, then press ▶ Play.</li>
+    </ol>
+    <div class="dirt-status off" id="dirtStatus">Not connected</div>
+    <div class="row-btns">
+      <button class="btn play" id="dirtConnectBtn">Connect</button>
+      <button class="btn ghost" id="dirtCloseBtn">Close</button>
+    </div>
+    <details class="dirt-notes">
+      <summary>Good to know</summary>
+      <ul>
+        <li>The browser synths are swapped for the closest SuperDirt synths: <code>sawtooth</code> → <code>supersaw</code>, <code>square</code> → <code>supersquare</code>, <code>triangle</code>/<code>sine</code>/<code>piano</code> → <code>superpiano</code>.</li>
+        <li>Drum-machine banks (<code>.bank(…)</code>) are browser-only, so SuperDirt plays the plain sample (e.g. <code>bd</code>) instead.</li>
+        <li>Sample names like <code>bd</code>, <code>arpy</code> and <code>casio</code> come with SuperDirt. If drums work but melodies are silent, install <a href="https://supercollider.github.io/sc3-plugins/" target="_blank" rel="noopener">sc3-plugins</a> and restart SuperCollider.</li>
+        <li>Use Chrome, Edge or Firefox. Safari may block websites from connecting to your own computer.</li>
+      </ul>
+    </details>
+  </dialog>
+
   <div class="toast hidden" id="toast"></div>
 
   <script src="js/lessons.js"></script>
   <script src="js/tidal.js"></script>
+  <script src="js/superdirt.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
