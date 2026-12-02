@@ -7,8 +7,8 @@
   <meta name="description" content="Learn TidalCycles and algorithmic music step by step, in your browser. No coding experience needed." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%2316c2a8'/><path d='M5 18c4-6 7-6 11 0s7 6 11 0' stroke='%23071a1f' stroke-width='3' fill='none' stroke-linecap='round'/></svg>" />
   <link rel="stylesheet" href="css/style.css" />
-  <!-- Strudel: the official JavaScript port of TidalCycles (AGPL-3.0). Pinned version. -->
-  <script src="https://unpkg.com/@strudel/web@1.3.0"></script>
+  <!-- Strudel: the official JavaScript port of TidalCycles (AGPL-3.0). Pinned version, stored in vendor/ so it works offline. -->
+  <script src="vendor/strudel-web-1.3.0/index.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -221,6 +221,7 @@
 
   <div class="toast hidden" id="toast"></div>
 
+  <script src="js/demopack.js"></script>
   <script src="js/lessons.js"></script>
   <script src="js/tidal.js"></script>
   <script src="js/superdirt.js"></script>

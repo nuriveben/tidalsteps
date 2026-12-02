@@ -81,7 +81,7 @@ In the web app: the **Loop Wheel** button in the top bar. Code: [`js/wheel.js`](
   - lock and undo
   - adding a loop
   - no sideways scrolling at phone width
-- **Not checked:** how it feels to a real beginner. That's your test.
+- Your try-out (2 Dec 2026): looks good for now. A test with a real beginner is still to come.
 
 ## 6. Demo pack: chosen
 

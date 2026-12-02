@@ -8,12 +8,6 @@
   const LESSONS = window.LESSONS;
   const STORE_KEY = "tidalsteps.v1";
 
-  const SAMPLE_PACKS = [
-    "github:tidalcycles/dirt-samples",
-    "https://raw.githubusercontent.com/felixroos/dough-samples/main/piano.json",
-    "https://raw.githubusercontent.com/felixroos/dough-samples/main/tidal-drum-machines.json",
-  ];
-
   const PLAY_DEFAULT = `// Free play! Change anything, press Play, have fun.
 setcpm(120/4)
 
@@ -50,7 +44,8 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   /* ---------------- audio engine ---------------- */
   let repl = null;
   const ready = window.initStrudel({
-    prebake: () => Promise.all(SAMPLE_PACKS.map((p) => window.samples(p))).then(() => window.MySounds.registerAll()),
+    // Only the bundled demo pack plus the learner's own sounds: no internet needed.
+    prebake: () => window.DEMO_PACK.load().then(() => window.MySounds.registerAll()),
     onEvalError: (e) => { lastError = e; },
   }).then((r) => {
     repl = r;
@@ -58,7 +53,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     return r;
   }).catch((e) => {
     console.error(e);
-    setStatus("", "Sound engine failed to load — check your internet connection");
+    setStatus("", "Sound engine failed to load — try reloading the page");
   });
 
   function setStatus(cls, text) {
@@ -742,7 +737,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       const ac = window.getAudioContext();
       if (ac.state !== "running") await ac.resume();
       const isSynth = ["sine", "triangle", "square", "sawtooth", "white", "pink", "brown"].includes(name);
-      const tonal = isSynth || ["piano", "superpiano"].includes(name);
+      const tonal = isSynth || ["piano", "superpiano", "bass"].includes(name);
       const value = tonal ? { s: name, note: "c4", gain: 0.6 } : { s: name, n };
       const own = window.MySounds.isOwn(name);
       if (state.output === "superdirt" && own) {

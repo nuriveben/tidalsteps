@@ -280,10 +280,10 @@ $: s("hh*8")`,
 d2 $ s "~ cp ~ cp"
 d3 $ s "hh*8"`,
     tidalNote: "In Tidal each layer gets its own channel: d1, d2, d3…",
-    goal: `Add a <b>fourth layer</b> with a sound we haven't used here yet (try <code>arpy</code>, <code>casio</code> or <code>tabla</code>).`,
+    goal: `Add a <b>fourth layer</b> with a sound we haven't used here yet (try <code>arpy</code>, <code>tom</code> or <code>rim</code>).`,
     hints: [
       `Add a new line that starts with <code>$:</code>`,
-      `For example: <code>$: s("~ arpy ~ arpy:3")</code>`,
+      `For example: <code>$: s("~ arpy ~ arpy:2")</code>`,
     ],
     check(ctx) {
       const lines = (ctx.code.match(/^\s*\$:/gm) || []).length;
@@ -619,7 +619,7 @@ d3 $ s "[~ hh]*4"`,
     code: `setcpm(110/4)
 
 // drums
-$: s("bd(3,8)").bank("RolandTR909")
+$: s("bd(3,8)")
 $: s("~ cp").room(0.4)
 $: s("hh*8?").gain(0.4).pan(sine)
 
@@ -637,7 +637,7 @@ d3 $ s "hh*8?" # gain 0.4 # pan sine
 d4 $ note "<c2 c2 eb2 g1>*4" # s "supersaw" # lpf "<400 800 1600 800>" # resonance 0.3
 d5 $ jux rev $ every 4 rev $ n (scale "minor" "0 [2 4] <6 7> 4")
    # s "superpiano" # delay 0.4 # delaytime 0.25 # delayfeedback 0.5 # room 0.6`,
-    tidalNote: "In Tidal, drum machine banks are separate sample folders, so .bank() has no direct equivalent.",
+    tidalNote: "In Tidal each $: layer becomes its own channel, d1 to d5. The synths become SuperDirt's supersaw and superpiano.",
     goal: `Make the track yours: change it so it has <b>at least 5 layers</b>, and add <b>one new transformation</b> we haven't used in this example (like <code>.fast()</code>, <code>.degradeBy()</code>, <code>.sometimes()</code> or <code>.ply(2)</code>).`,
     hints: [
       `Add a new <code>$:</code> line, or add a transformation to an existing one.`,
@@ -654,10 +654,9 @@ d5 $ jux rev $ every 4 rev $ n (scale "minor" "0 [2 4] <6 7> 4")
   },
 ];
 
-/* Sounds shown in the Sound library. Only names that ship with the default sample pack. */
+/* Sounds shown in the Sound library: the bundled demo pack (js/demopack.js) and the built-in synths. */
 window.SOUNDS = [
-  { group: "Drums", items: ["bd", "sd", "sn", "hh", "ho", "cp", "rs", "lt", "mt", "ht", "cr", "cb", "perc", "tabla", "808bd", "clubkick"] },
-  { group: "Instruments", items: ["piano", "arpy", "casio", "bass", "jvbass", "pluck", "sitar", "gtr", "moog", "sax", "pad", "juno"] },
-  { group: "Textures", items: ["east", "glitch", "metal", "numbers", "space", "wind", "birds", "jazz", "feel", "future", "speech", "breaks125"] },
+  { group: "Drums", items: ["bd", "sd", "hh", "oh", "cp", "rim", "tom", "cr", "rd", "sh"] },
+  { group: "Instruments", items: ["piano", "arpy", "bass"] },
   { group: "Synths (use with note)", items: ["sine", "triangle", "square", "sawtooth", "white", "pink"] },
 ];

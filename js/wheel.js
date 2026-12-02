@@ -170,7 +170,7 @@
         { name: "B", repeat: 2, rings: [
           { s: "bd", steps: bits("1010"), mute: false },
           { s: "cp", steps: bits("001001"), mute: false },
-          { s: "ho", steps: bits("0101"), mute: false },
+          { s: "oh", steps: bits("0101"), mute: false },
           { s: "hh", steps: bits("11111111"), mute: false },
         ] },
       ],
@@ -389,7 +389,7 @@
     $("wheelAddRing").onclick = () => {
       const l = model.loops[sel];
       if (locked || l.rings.length >= MAX_RINGS) return;
-      const pick = ["bd", "sd", "hh", "cp", "ho", "arpy"].find((k) => !l.rings.some((r) => r.s === k)) || "hh";
+      const pick = ["bd", "sd", "hh", "cp", "oh", "arpy"].find((k) => !l.rings.some((r) => r.s === k)) || "hh";
       l.rings.push({ s: pick, steps: new Array(8).fill(0), mute: false });
       commit();
     };

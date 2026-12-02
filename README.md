@@ -13,6 +13,7 @@ TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://t
 - **Built for real Tidal.** Each step shows the same code in TidalCycles (Haskell) syntax, and your own code is translated automatically, so you can take it to Tidal + SuperCollider when you're ready
 - **Loop Wheel** (prototype): each ring is an instrument, each slice a step, each wheel a loop, and loops play in a chain. Every loop is code: the wheel reads and writes `const A = stack(s("…"), …)` and `$: arrange([4, A], [2, B])` in the editor, and the code is what plays
 - **Free play mode** with a sound library, auto-save, share links and download
+- **Works offline.** A small set of free demo sounds comes built in (drums, piano, arpy, bass, toms); everything else is your own sounds
 - **Your own sounds.** Upload WAV/MP3/OGG/FLAC/M4A files, or drop them on the Sound library, give them a name, and use them like any built-in sound: `s("mykick:0 mykick:1")`. Files stay in your browser and are never uploaded to a server
 
 ## How it works
@@ -53,7 +54,17 @@ node scripts/serve.mjs
 
 Then open http://localhost:5173. Any static file server works, for example `npx serve` or `python3 -m http.server`.
 
-An internet connection is needed. Strudel and the sample packs load from public CDNs (unpkg and GitHub).
+No internet connection is needed. Strudel is stored in `vendor/`, and the sounds come from the small demo pack in `samples/demo/` plus the sounds you upload.
+
+### Mac app (in progress)
+
+The same app also runs as a Mac app that works fully offline. It keeps your progress, code and sounds in its own storage (`~/Library/Application Support/TidalSteps`).
+
+```bash
+cd desktop && npm install && npm start
+```
+
+`npm run selftest` starts the app with every internet request blocked, plays a short tune using every demo sound, and prints the result.
 
 ### Publish it for free
 
@@ -76,7 +87,11 @@ js/wheel.js       Loop Wheel: reads and writes loop code as rings and slices
 tests/            run with: node tests/doctor.test.mjs && node tests/wheel.test.mjs
 docs/             roadmap for the Mac app (roadmap.html) and Phase 0 results (phase0.md)
 spikes/           Phase 0 experiments (offline render, Electron audio tests)
+js/demopack.js    names of the bundled demo sounds
 js/app.js         editor, audio engine, visualiser, progress, checks
+samples/demo/     the demo pack: public-domain and CC0 sounds, with their licences
+vendor/           Strudel 1.3.0, stored locally so nothing loads from the internet
+desktop/          the Mac app (Electron)
 scripts/serve.mjs tiny local web server
 ```
 
@@ -88,7 +103,7 @@ Lessons are plain data in [`js/lessons.js`](js/lessons.js), so you can add or im
 
 - [TidalCycles](https://tidalcycles.org) by Alex McLean and contributors
 - [Strudel](https://strudel.cc) by Felix Roos, Alex McLean and contributors (AGPL-3.0)
-- Samples: [Dirt-Samples](https://github.com/tidalcycles/Dirt-Samples), [tidal-drum-machines](https://github.com/ritchse/tidal-drum-machines) and the Strudel piano, loaded from their public repositories
+- Demo sounds: [uzu-drumkit](https://github.com/tidalcycles/uzu-drumkit) by Switch Angel (public domain) and the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0). See [samples/demo/README.md](samples/demo/README.md)
 
 TidalSteps is released under the **GNU Affero General Public License v3.0 or later** (see [LICENSE](LICENSE)), the same license as Strudel. You can use, change and share it freely. If you publish a changed version, including as a website, you must share your source code under the same license.
 

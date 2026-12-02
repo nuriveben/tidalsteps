@@ -1,0 +1,16 @@
+{
+  "name": "tidalsteps-desktop",
+  "productName": "TidalSteps",
+  "private": true,
+  "version": "0.1.0",
+  "description": "TidalSteps as a Mac app: works offline, with the demo pack built in",
+  "license": "AGPL-3.0-or-later",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "TIDALSTEPS_OFFLINE=1 TIDALSTEPS_SELFTEST=1 electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.0"
+  }
+}
