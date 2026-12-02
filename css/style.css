@@ -260,6 +260,54 @@ dfn:hover::after, dfn:focus::after {
 }
 @keyframes pop { from { transform: translate(-50%, 20px); opacity: 0; } }
 
+/* ---------- loop wheel ---------- */
+.wheel-intro { color: var(--muted); margin: .2rem 0 .9rem; max-width: 70ch; }
+.wheel-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+.wheel-stage { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .8rem; display: grid; gap: .7rem; justify-items: center; }
+#wheelSvg { width: 100%; max-width: 380px; aspect-ratio: 1; display: block; touch-action: manipulation; }
+#wheelSvg.locked { opacity: .45; }
+.w-seg { fill: #172b33; stroke: var(--bg); stroke-width: 1; cursor: pointer; transition: filter .08s; }
+#wheelSvg.locked .w-seg { cursor: default; }
+.w-seg:hover { filter: brightness(1.35); }
+.w-seg:focus-visible { outline: none; stroke: var(--text); stroke-width: 2; }
+.w-seg.now { filter: brightness(1.8) saturate(1.2); }
+.w-seg.now:not(.on) { fill: #27454f; filter: none; }
+.w-muted .w-seg { opacity: .3; }
+.w-tick { stroke: var(--muted); stroke-width: 1.5; }
+.w-head { stroke: var(--text); stroke-width: 2; stroke-linecap: round; opacity: .85; pointer-events: none; }
+.w-center { cursor: pointer; }
+.w-center circle { fill: var(--panel2); stroke: var(--line); }
+.w-center:hover circle { fill: #1f3a44; }
+.w-center:focus-visible { outline: none; }
+.w-center:focus-visible circle { stroke: var(--accent); stroke-width: 2; }
+.w-play { fill: var(--accent); }
+.w-stop { fill: var(--text); }
+.wheel-chain { display: flex; flex-wrap: wrap; gap: .45rem; justify-content: center; align-items: stretch; }
+.w-loop { position: relative; display: grid; justify-items: center; gap: .15rem; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: .35rem .5rem .4rem; cursor: pointer; font: 600 .75rem var(--mono); }
+.w-loop svg { width: 50px; height: 50px; }
+.w-loop[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.w-loop.sounding::after { content: ""; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.w-add { border-style: dashed; color: var(--muted); align-content: center; min-width: 68px; }
+.w-add .plus { font-size: 1.3rem; line-height: 1; }
+.w-arrow { align-self: center; color: var(--muted); }
+.wheel-side { display: grid; gap: .7rem; min-width: 0; }
+.w-row { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.w-label { font-weight: 700; min-width: 4.5rem; }
+.w-unit { color: var(--muted); font-size: .85rem; }
+.w-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg2); }
+.w-stepper button { background: transparent; color: var(--text); border: 0; width: 1.9rem; height: 1.9rem; cursor: pointer; font: 600 1rem var(--mono); }
+.w-stepper button:hover { background: var(--panel2); }
+.w-stepper output { min-width: 2.4rem; text-align: center; font: 600 .82rem var(--mono); font-variant-numeric: tabular-nums; }
+.w-rings { display: grid; gap: .4rem; }
+.w-ring { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto auto; gap: .45rem; align-items: center; }
+.w-swatch { width: 12px; height: 12px; border-radius: 3px; }
+.w-ring select { min-width: 0; width: 100%; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: .35rem .4rem; font: inherit; font-size: .88rem; }
+.w-icon { width: 1.9rem; height: 1.9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); color: var(--text); cursor: pointer; font: 600 .8rem var(--mono); }
+.w-icon[aria-pressed="true"] { color: var(--accent2); border-color: var(--accent2); }
+.w-icon:disabled, .btn:disabled { opacity: .4; cursor: default; }
+.w-locked { margin: 0; padding: .7rem .8rem; border: 1px solid rgba(245,177,76,.45); border-radius: 10px; background: rgba(245,177,76,.08); font-size: .9rem; }
+@media (max-width: 900px) { .wheel-grid { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1150px) {
   .layout { grid-template-columns: 240px minmax(0, 1fr); }

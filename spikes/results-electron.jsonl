@@ -1,0 +1,7 @@
+{"test":"devices","count":3,"hasSetSinkId":true,"outputs":[{"label":"Default - External Headphones (Built-in)","id":"default","sampleRate":48000,"maxChannels":2,"baseLatencyMs":5.3,"outputLatencyMs":0,"sinkIdApplied":true,"openedChannels":2},{"label":"External Headphones (Built-in)","id":"b2738410","sampleRate":48000,"maxChannels":2,"baseLatencyMs":5.3,"outputLatencyMs":13,"sinkIdApplied":true,"openedChannels":2},{"label":"MacBook Pro Speakers (Built-in)","id":"b3c44603","sampleRate":44100,"maxChannels":2,"baseLatencyMs":5.8,"outputLatencyMs":28,"sinkIdApplied":true,"openedChannels":2}]}
+{"test":"timing","uiBlockMsEvery300":0,"events":122,"expected":120,"lateEvents":0,"skippedTicks":0,"minSlackMs":110,"p50SlackMs":238}
+{"test":"timing","uiBlockMsEvery300":40,"events":122,"expected":120,"lateEvents":0,"skippedTicks":0,"minSlackMs":110,"p50SlackMs":254.7}
+{"test":"timing","uiBlockMsEvery300":120,"events":103,"expected":120,"lateEvents":0,"skippedTicks":33,"minSlackMs":110,"p50SlackMs":254}
+{"test":"timing","uiBlockMsEvery300":250,"events":84,"expected":120,"lateEvents":0,"skippedTicks":67,"minSlackMs":104,"p50SlackMs":204}
+{"test":"dual","liveDevice":"default","cueDevice":"External Headphones (Built-in)","sameDevice":false,"seconds":20,"driftMsAfter20s":0,"maxAbsDriftMs":0}
+{"test":"dual","liveDevice":"default","cueDevice":"MacBook Pro Speakers (Built-in)","sameDevice":false,"seconds":20,"driftMsAfter20s":0.54,"maxAbsDriftMs":6.13}

@@ -1,0 +1,13 @@
+{
+  "name": "tidalsteps-spike-electron",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Phase 0 spikes: audio devices, multichannel, scheduler timing, two outputs",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.0"
+  }
+}

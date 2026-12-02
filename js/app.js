@@ -30,6 +30,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     done: saved.done || {},
     codes: saved.codes || {},
     play: saved.play || PLAY_DEFAULT,
+    wheel: saved.wheel || null, // Loop Wheel code
     output: saved.output === "superdirt" ? "superdirt" : "browser", // where the sound comes out
     hintsShown: 0,
     playing: false,
@@ -42,7 +43,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   }
   function save() {
     localStorage.setItem(STORE_KEY, JSON.stringify({
-      lesson: state.lesson, done: state.done, codes: state.codes, play: state.play, output: state.output,
+      lesson: state.lesson, done: state.done, codes: state.codes, play: state.play, wheel: state.wheel, output: state.output,
     }));
   }
 
@@ -103,6 +104,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     $("playBtn").querySelector(".txt").textContent = state.playing ? "Update" : "Play";
     $("playBtn").querySelector(".ico").textContent = state.playing ? "⟳" : "▶";
     if (repl) setStatus(state.playing ? "playing" : "ready", state.playing ? "Playing" : "Ready");
+    window.LoopWheel.playStateChanged();
   }
 
   // Evaluate code and (if start) play it — in the browser, or through SuperDirt.
@@ -313,9 +315,11 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   editor.addEventListener("input", () => {
     errLine = -1;
     refreshEditor();
+    if (state.mode === "wheel") window.LoopWheel.codeChanged(editor.value);
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       if (state.mode === "learn") state.codes[LESSONS[state.lesson].id] = editor.value;
+      else if (state.mode === "wheel") state.wheel = editor.value;
       else state.play = editor.value;
       save();
       updateTidal();
@@ -344,9 +348,10 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   });
   $("stopBtn").onclick = stop;
   $("resetCodeBtn").onclick = () => {
-    const code = state.mode === "learn" ? LESSONS[state.lesson].code : PLAY_DEFAULT;
+    const code = state.mode === "learn" ? LESSONS[state.lesson].code : state.mode === "wheel" ? window.LoopWheel.defaultCode() : PLAY_DEFAULT;
     setCode(code);
     if (state.mode === "learn") delete state.codes[LESSONS[state.lesson].id];
+    else if (state.mode === "wheel") { state.wheel = code; window.LoopWheel.codeChanged(code); }
     else state.play = code;
     save();
     if (state.playing) play();
@@ -643,6 +648,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     const root = $("mySoundList");
     let entries = [];
     try { entries = await window.MySounds.list(); } catch (e) { console.warn(e); }
+    window.LoopWheel.refreshMySounds();
     root.innerHTML = "";
     if (!entries.length) {
       root.innerHTML = `<p class="empty-note">Record a sound on your phone, or use any WAV/MP3 file. You can also drop files here.</p>`;
@@ -837,8 +843,13 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     $("lessonPanel").classList.toggle("hidden", mode !== "learn");
     $("challengePanel").classList.toggle("hidden", mode !== "learn");
     $("playPanel").classList.toggle("hidden", mode !== "play");
+    $("wheelPanel").classList.toggle("hidden", mode !== "wheel");
     hideMessage();
     if (mode === "play") setCode(state.play);
+    else if (mode === "wheel") {
+      setCode(state.wheel || window.LoopWheel.defaultCode());
+      window.LoopWheel.codeChanged(editor.value);
+    }
     else openLesson(state.lesson);
     renderNav();
   }
@@ -871,6 +882,24 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     state.mode = "learn";
     openLesson(0);
   };
+
+  /* ---------------- loop wheel ---------------- */
+  // Wheel edits replace the code in a way that Ctrl/⌘ + Z can undo.
+  function replaceCodeUndoable(code) {
+    const prev = document.activeElement;
+    editor.focus();
+    editor.select();
+    if (!document.execCommand("insertText", false, code)) { editor.value = code; editor.dispatchEvent(new Event("input")); }
+    refreshEditor();
+    if (prev && prev !== editor && prev.focus) prev.focus();
+  }
+  window.LoopWheel.mount({
+    setCode: replaceCodeUndoable,
+    play: () => play(),
+    stop: () => stop(),
+    isPlaying: () => state.playing,
+    cycle: () => (repl && state.playing ? repl.scheduler.now() : 0),
+  });
 
   /* ---------------- start ---------------- */
   renderLibrary();

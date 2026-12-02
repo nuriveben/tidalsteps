@@ -20,6 +20,7 @@
     <nav class="modes">
       <button class="mode active" data-mode="learn">Lessons</button>
       <button class="mode" data-mode="play">Free play</button>
+      <button class="mode" data-mode="wheel">Loop Wheel</button>
     </nav>
     <div class="output" role="group" aria-label="Where the sound comes from">
       <span class="out-label">Sound</span>
@@ -65,6 +66,42 @@
           <div class="row-btns">
             <button class="btn ghost small" id="shareBtn">🔗 Copy share link</button>
             <button class="btn ghost small" id="downloadBtn">⬇ Save as file</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Loop Wheel (only in wheel mode) -->
+      <section class="wheel-panel hidden" id="wheelPanel">
+        <div class="lesson-head">
+          <div class="crumb">Loop Wheel · prototype</div>
+          <h1>Build loops on the wheel</h1>
+        </div>
+        <p class="wheel-intro">Each ring is an instrument; tap a slice to add a hit. A wheel is one loop, and loops play in a chain.
+          Every loop is code: the wheel and the code below are two views of the same thing, and the code is what plays.</p>
+        <div class="wheel-grid">
+          <div class="wheel-stage">
+            <svg id="wheelSvg" viewBox="-170 -170 340 340" role="group" aria-label="Loop wheel: each ring is an instrument, each slice is a step"></svg>
+            <div class="wheel-chain" id="wheelChain" aria-label="Loop chain"></div>
+          </div>
+          <div class="wheel-side">
+            <div class="w-row">
+              <span class="w-label">Tempo</span>
+              <span class="w-stepper"><button type="button" id="wheelBpmDown" aria-label="Slower">−</button><output id="wheelBpm">120</output><button type="button" id="wheelBpmUp" aria-label="Faster">+</button></span>
+              <span class="w-unit">BPM</span>
+            </div>
+            <div class="w-row">
+              <span class="w-label" id="wheelLoopName">Loop A</span>
+              <span class="w-stepper" title="How many times this loop plays before the next one"><button type="button" id="wheelRepDown" aria-label="Fewer repeats">−</button><output id="wheelRep">×4</output><button type="button" id="wheelRepUp" aria-label="More repeats">+</button></span>
+              <span class="w-unit">times</span>
+            </div>
+            <div id="wheelEdit">
+              <div class="w-rings" id="wheelRings"></div>
+              <div class="row-btns">
+                <button type="button" class="btn ghost small" id="wheelAddRing">+ Instrument</button>
+                <button type="button" class="btn ghost small" id="wheelRemoveLoop">Remove this loop</button>
+              </div>
+            </div>
+            <p class="w-locked hidden" id="wheelLocked">The code has something the wheel can't draw yet (effects, groups, two sounds in one ring…). It still plays. Undo (Ctrl/⌘+Z) or <b>Reset code</b> to get back to the wheel.</p>
           </div>
         </div>
       </section>
@@ -189,6 +226,7 @@
   <script src="js/superdirt.js"></script>
   <script src="js/mysounds.js"></script>
   <script src="js/doctor.js"></script>
+  <script src="js/wheel.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

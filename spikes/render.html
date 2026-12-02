@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Spike: offline render</title>
+<style>body{font:14px/1.5 ui-monospace,monospace;background:#0b1418;color:#e4f1f0;padding:1rem}button{font:inherit;padding:.4rem .8rem}</style>
+<h1>Spike 1: faster-than-real-time render</h1>
+<p>Renders a pattern with Strudel's <code>renderPatternAudio</code> (OfflineAudioContext) and times it.</p>
+<button id="go">Render</button>
+<pre id="out"></pre>
+<script src="https://unpkg.com/@strudel/web@1.3.0"></script>
+<script>
+const out = document.getElementById("out");
+const log = (m) => { out.textContent += m + "\n"; console.log(m); };
+const CODE = `stack(
+  s("bd*4"),
+  s("~ sd ~ sd").room(0.3),
+  s("hh*8").gain(0.6),
+  note("c3 eb3 g3 bb3").s("sawtooth").lpf(900).delay(0.3)
+)`;
+window.spikeResult = null;
+
+async function run(cycles = 16, cps = 0.5, sr = 48000) {
+  const repl = window.__repl || (window.__repl = await initStrudel({
+    prebake: () => samples("github:tidalcycles/dirt-samples"),
+  }));
+  // capture the WAV instead of letting Strudel trigger a download
+  let blob = null;
+  const origCreate = URL.createObjectURL, origClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (b) => { blob = b; return "blob:captured"; };
+  HTMLAnchorElement.prototype.click = function () {};
+  try {
+    const pat = await repl.evaluate(CODE, false);
+    // warm up: load samples once in the live context so fetches don't count
+    const t0 = performance.now();
+    await renderPatternAudio(pat, cps, 0, cycles, sr, 128, false, "spike");
+    const ms = performance.now() - t0;
+    const seconds = cycles / cps;
+    const ac = new AudioContext();
+    const buf = await ac.decodeAudioData(await blob.arrayBuffer());
+    let peak = 0, sum = 0; const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sum += d[i] * d[i]; }
+    const rms = Math.sqrt(sum / d.length);
+    const res = { cycles, audioSeconds: seconds, renderMs: Math.round(ms), speed: +(seconds * 1000 / ms).toFixed(1), wavBytes: blob.size, channels: buf.numberOfChannels, sampleRate: buf.sampleRate, durationS: +buf.duration.toFixed(2), peak: +peak.toFixed(3), rms: +rms.toFixed(4) };
+    log(JSON.stringify(res));
+    window.spikeResult = res;
+    ac.close();
+    return res;
+  } finally {
+    URL.createObjectURL = origCreate; HTMLAnchorElement.prototype.click = origClick;
+  }
+}
+document.getElementById("go").onclick = async () => { log("rendering…"); try { await run(); await run(); } catch (e) { log("ERROR " + e.message); } };
+</script>

@@ -1,0 +1,85 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>TidalSteps spike</title>
+<style>body{font:13px/1.5 ui-monospace,monospace;background:#0b1418;color:#e4f1f0;padding:1rem}</style>
+<h3>TidalSteps Phase 0 spikes (silent, closes by itself)</h3>
+<pre id="out"></pre>
+<script src="https://unpkg.com/@strudel/web@1.3.0"></script>
+<script>
+const out = document.getElementById("out");
+const result = (name, data) => { const line = JSON.stringify({ test: name, ...data }); out.textContent += line + "\n"; console.log("RESULT " + line); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tests = new URLSearchParams(location.search).get("tests").split(",");
+
+// ---- 1. output devices + channel counts ----
+async function devices() {
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput");
+  const rows = [];
+  for (const d of list) {
+    const row = { label: d.label || "(no label)", id: d.deviceId.slice(0, 8) };
+    try {
+      const ac = new AudioContext({ sinkId: d.deviceId === "default" ? "" : d.deviceId, latencyHint: "interactive" });
+      await ac.resume();
+      await sleep(150);
+      Object.assign(row, { sampleRate: ac.sampleRate, maxChannels: ac.destination.maxChannelCount, baseLatencyMs: +(ac.baseLatency * 1000).toFixed(1), outputLatencyMs: +((ac.outputLatency || 0) * 1000).toFixed(1), sinkIdApplied: ac.sinkId !== undefined });
+      // can we actually open more than 2 channels?
+      try { ac.destination.channelCount = ac.destination.maxChannelCount; ac.destination.channelCountMode = "explicit"; ac.destination.channelInterpretation = "discrete"; row.openedChannels = ac.destination.channelCount; } catch (e) { row.openedChannelsError = e.message; }
+      await ac.close();
+    } catch (e) { row.error = e.message; }
+    rows.push(row);
+  }
+  result("devices", { count: list.length, hasSetSinkId: typeof AudioContext.prototype.setSinkId === "function", outputs: rows });
+}
+
+// ---- 2. Strudel scheduler timing under a busy UI ----
+async function timing() {
+  const repl = await initStrudel({});
+  await sleep(300);
+  for (const blockMs of [0, 40, 120, 250]) {
+    const slack = []; let skips = 0;
+    const origLog = console.log;
+    console.log = (...a) => { if (String(a[0]).includes("too late")) skips++; origLog(...a); };
+    const pat = (await repl.evaluate(`s("hh*16").cpm(180/4)`, false)).onTrigger((hap, now, cps, target) => { slack.push(target - now); }, true);
+    repl.setPattern(pat, true);
+    let busy = null;
+    if (blockMs) busy = setInterval(() => { const end = performance.now() + blockMs; while (performance.now() < end); }, 300);
+    await sleep(10000);
+    clearInterval(busy);
+    repl.stop();
+    console.log = origLog;
+    slack.sort((a, b) => a - b);
+    const late = slack.filter((s) => s < 0).length;
+    result("timing", { uiBlockMsEvery300: blockMs, events: slack.length, expected: 120, lateEvents: late, skippedTicks: skips, minSlackMs: +(slack[0] * 1000).toFixed(1), p50SlackMs: +(slack[slack.length >> 1] * 1000).toFixed(1) });
+    await sleep(500);
+  }
+}
+
+// ---- 3. two outputs at once: clock drift between two AudioContexts ----
+async function dual() {
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audiooutput" && d.deviceId !== "default");
+  const a = new AudioContext({ latencyHint: "interactive" });
+  const all = await navigator.mediaDevices.enumerateDevices();
+  const defLabel = (all.find((d) => d.kind === "audiooutput" && d.deviceId === "default") || {}).label || "";
+  // pick a physically different device from the default one
+  const target = list.find((d) => d.deviceId !== "communications" && !defLabel.includes(d.label)) || list[0];
+  const b = new AudioContext({ latencyHint: "interactive", sinkId: target ? target.deviceId : "" });
+  await a.resume(); await b.resume(); await sleep(500);
+  const offset0 = b.currentTime - a.currentTime;
+  const samples = [];
+  for (let i = 0; i < 20; i++) {
+    await sleep(1000);
+    samples.push(((b.currentTime - a.currentTime) - offset0) * 1000);
+  }
+  result("dual", { liveDevice: "default", cueDevice: target ? target.label || target.deviceId.slice(0, 8) : "default", sameDevice: !target, seconds: 20, driftMsAfter20s: +samples[samples.length - 1].toFixed(2), maxAbsDriftMs: +Math.max(...samples.map(Math.abs)).toFixed(2) });
+  await a.close(); await b.close();
+}
+
+(async () => {
+  try {
+    if (tests.includes("devices")) await devices();
+    if (tests.includes("timing")) await timing();
+    if (tests.includes("dual")) await dual();
+  } catch (e) { result("error", { message: e.message, stack: String(e.stack).slice(0, 400) }); }
+  console.log("SPIKE DONE");
+})();
+</script>
