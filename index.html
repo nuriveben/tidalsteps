@@ -61,7 +61,15 @@
           <h1>Your sketchpad</h1>
         </div>
         <div class="lesson-body">
-          <p>Make anything you like. Your code is saved automatically in this browser.
+          <div class="project-bar hidden" id="projectBar">
+            <label for="projectSelect">Project</label>
+            <select id="projectSelect"></select>
+            <button class="btn ghost small" id="projectNewBtn">＋ New</button>
+            <button class="btn ghost small" id="projectHistoryBtn">🕘 History</button>
+            <button class="btn ghost small" id="projectRevealBtn">Show in Finder</button>
+            <span class="project-saved" id="projectSaved"></span>
+          </div>
+          <p><span id="playSaveNote">Make anything you like. Your code is saved automatically in this browser.</span>
              Click a sound in the <b>Sound library</b> to hear it, or <b>+</b> to add it to your code.</p>
           <div class="row-btns">
             <button class="btn ghost small" id="shareBtn">🔗 Copy share link</button>
@@ -155,7 +163,11 @@
     <aside class="library" id="library">
       <div class="panel-title">🎛 Sound library</div>
       <p class="sub">Click a name to hear it. <b>+</b> adds it to your code.</p>
-      <div class="sound-group">My sounds</div>
+      <div class="project-sounds hidden" id="projectSounds">
+        <div class="sound-group" id="projectSoundsTitle">Project sounds</div>
+        <div id="projectSoundList"></div>
+      </div>
+      <div class="sound-group" id="mySoundsTitle">My sounds</div>
       <div id="mySoundList"></div>
       <button class="btn ghost small upload-btn" id="uploadBtn">⬆ Add your own sounds</button>
       <input type="file" id="uploadInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" multiple hidden />
@@ -216,6 +228,42 @@
       <button class="btn play" id="uploadSaveBtn">Save sounds</button>
       <button class="btn ghost hidden" id="uploadReplaceBtn">Replace the old ones</button>
       <button class="btn ghost" id="uploadCancelBtn">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog class="dirt-dialog" id="projectDialog">
+    <h2>New project</h2>
+    <p>A project is a folder in <code id="projectRoot">Documents/TidalSteps</code> with your code and your sounds.</p>
+    <label class="field">
+      <span>Name</span>
+      <input type="text" id="projectName" maxlength="60" autocomplete="off" spellcheck="false" placeholder="e.g. Friday gig" />
+    </label>
+    <label class="check"><input type="checkbox" id="projectCopy" /> Start with a copy of the current code</label>
+    <div class="dirt-status error hidden" id="projectError"></div>
+    <div class="row-btns">
+      <button class="btn play" id="projectCreateBtn">Create</button>
+      <button class="btn ghost" id="projectCancelBtn">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog class="dirt-dialog" id="soundNameDialog">
+    <h2 id="soundNameTitle">Name your sounds</h2>
+    <p id="soundNameIntro">The name is what you type in your code. When a sound has several files, they get numbers: <code>name:0</code>, <code>name:1</code> …</p>
+    <div class="name-rows" id="soundNameRows"></div>
+    <label class="check hidden" id="soundNameCodeRow"><input type="checkbox" id="soundNameCode" checked /> Also change the name in my code (⌘Z undoes it)</label>
+    <div class="dirt-status error hidden" id="soundNameError"></div>
+    <div class="row-btns">
+      <button class="btn play" id="soundNameOkBtn">Add to project</button>
+      <button class="btn ghost" id="soundNameCancelBtn">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog class="dirt-dialog history-dialog" id="historyDialog">
+    <h2>🕘 History</h2>
+    <p>A copy is kept every time you press Play with changed code. Pick one to load it; <b>⌘Z</b> brings back what you had.</p>
+    <ol class="history-list" id="historyList"></ol>
+    <div class="row-btns">
+      <button class="btn ghost" id="historyCloseBtn">Close</button>
     </div>
   </dialog>
 

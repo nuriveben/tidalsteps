@@ -331,7 +331,8 @@
         const re = /(?:^|[^\w])(s|sound)\(\s*(["'`])([^"'`]*)\2/g;
         let m;
         while ((m = re.exec(lines[i]))) {
-          const words = m[3].split(/[\s\[\]<>{}(),*/!?|@~.^_-]+/).map((w) => w.replace(/:.*$/, "")).filter((w) => /^[a-zA-Z]/.test(w));
+          // "_" on its own stretches a step ("bd _ _"), but inside a name it's part of it ("big_kick")
+          const words = m[3].split(/[\s\[\]<>{}(),*/!?|@~.^-]+/).map((w) => w.replace(/:.*$/, "")).filter((w) => /^[a-zA-Z]/.test(w));
           if (!words.length) continue;
           if (words.every((w) => NOTE_RE.test(w))) {
             return {

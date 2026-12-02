@@ -377,6 +377,9 @@
 
   async function refreshMySounds() {
     try { myNames = (await root.MySounds.list()).map((e) => e.name); } catch { myNames = []; }
+    // In the Mac app, the open project's sounds count as "my sounds" too.
+    const proj = typeof root.projectSoundNames === "function" ? root.projectSoundNames() : [];
+    myNames = [...new Set([...proj, ...myNames])];
     if (model) drawSide();
   }
 

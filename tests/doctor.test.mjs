@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { diagnose, fromTidal } = require("../js/doctor.js");
 
-const sounds = new Set(["bd", "sd", "hh", "cp", "arpy", "casio", "piano", "sawtooth", "square", "triangle", "sine", "tabla"]);
+const sounds = new Set(["bd", "sd", "hh", "cp", "arpy", "casio", "piano", "sawtooth", "square", "triangle", "sine", "tabla", "big_kick"]);
 const functions = new Set(["s", "sound", "note", "n", "stack", "setcpm", "setcps", "fast", "slow", "rev", "jux", "every", "room", "gain", "delay", "pan", "lpf", "scale", "degradeBy", "sometimes", "speed"]);
 const methods = new Set([...functions]);
 const ctx = { sounds, functions, methods, preferredSounds: ["bd", "sd", "hh", "cp"] };
@@ -34,6 +34,8 @@ const cases = [
   ["word that should be in quotes", { code: 's(bd)', error: new Error("bd is not defined") }, "not-defined", null],
   ["correct code has no hints", '$: s("bd sd [~ bd] hh").room(0.3).every(4, fast(2))', null, null],
   ["sample numbers are fine", 's("bd:3 hh:2 cp(3,8)")', null, null],
+  ["names with _ are one word", 's("big_kick:1 ~ big_kick")', null, null],
+  ["_ on its own stretches a step", 's("bd _ _ sd")', null, null],
   ["comments are ignored", '// s("bd" room(\ns("bd")', null, null],
 ];
 

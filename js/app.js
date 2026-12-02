@@ -32,6 +32,11 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     patternCode: null,
   };
 
+  // In the Mac app, Free play code lives in a project folder on disk (see "projects" below).
+  const APP = window.tidalstepsApp && window.tidalstepsApp.projects ? window.tidalstepsApp : null;
+  const P = APP && APP.projects;
+  const proj = { name: null, saved: null, saving: Promise.resolve(), sounds: {} };
+
   function load() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
   }
@@ -39,6 +44,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     localStorage.setItem(STORE_KEY, JSON.stringify({
       lesson: state.lesson, done: state.done, codes: state.codes, play: state.play, wheel: state.wheel, output: state.output,
     }));
+    projectSave();
   }
 
   /* ---------------- audio engine ---------------- */
@@ -82,6 +88,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       resetRows();
       updatePlayButton();
       showWarnings(code, pat);
+      if (state.mode === "play") projectSnapshot(code);
     } catch (e) {
       showProblem(e);
     } finally {
@@ -645,6 +652,9 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     try { entries = await window.MySounds.list(); } catch (e) { console.warn(e); }
     window.LoopWheel.refreshMySounds();
     root.innerHTML = "";
+    // In the Mac app, new sounds go into the project; this list only shows sounds added the old way.
+    $("mySoundsTitle").classList.toggle("hidden", !!APP && !entries.length);
+    if (APP && !entries.length) return;
     if (!entries.length) {
       root.innerHTML = `<p class="empty-note">Record a sound on your phone, or use any WAV/MP3 file. You can also drop files here.</p>`;
       return;
@@ -719,7 +729,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     }
   }
 
-  $("uploadBtn").onclick = () => $("uploadInput").click();
+  $("uploadBtn").onclick = () => (APP ? addProjectSounds() : $("uploadInput").click());
   $("uploadInput").onchange = (e) => { openUpload(e.target.files); e.target.value = ""; };
   $("uploadSaveBtn").onclick = () => saveUpload(false);
   $("uploadReplaceBtn").onclick = () => saveUpload(true);
@@ -729,7 +739,12 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   const lib = $("library");
   lib.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); lib.classList.add("dragging"); } });
   lib.addEventListener("dragleave", (e) => { if (!lib.contains(e.relatedTarget)) lib.classList.remove("dragging"); });
-  lib.addEventListener("drop", (e) => { e.preventDefault(); lib.classList.remove("dragging"); openUpload(e.dataTransfer.files); });
+  lib.addEventListener("drop", (e) => {
+    e.preventDefault();
+    lib.classList.remove("dragging");
+    if (APP) addProjectSounds([...e.dataTransfer.files].map((f) => APP.pathForFile(f)).filter(Boolean));
+    else openUpload(e.dataTransfer.files);
+  });
 
   async function preview(name, n = 0) {
     await ready;
@@ -896,18 +911,311 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     cycle: () => (repl && state.playing ? repl.scheduler.now() : 0),
   });
 
+  /* ---------------- projects (Mac app only) ---------------- */
+  // Each project is a folder in ~/Documents/TidalSteps: main.strudel, history/, sounds/.
+  const PROJECT_KEY = "tidalsteps.project";
+  const NEW_PROJECT_CODE = `// New project\nsetcpm(120/4)\n\n$: s("bd*4")\n`;
+  const ipcMessage = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+  window.projectSoundNames = () => Object.keys(proj.sounds);
+
+  function markSaved(what) {
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("projectSaved").textContent = `${what} · ${t}`;
+  }
+
+  // Called from save(): writes main.strudel when the Free play code changed.
+  function projectSave() {
+    if (!P || !proj.name || state.play === proj.saved) return;
+    const name = proj.name, code = state.play;
+    proj.saving = P.save(name, code)
+      .then(() => { if (proj.name === name) { proj.saved = code; markSaved("Saved"); } })
+      .catch((e) => showError(new Error("Couldn't save the project: " + ipcMessage(e))));
+  }
+
+  // Called on every Play in Free play: keeps a copy in history/ (only if the code changed).
+  function projectSnapshot(code) {
+    if (!P || !proj.name) return;
+    state.play = code;
+    projectSave();
+    P.snapshot(proj.name, code).then((id) => { if (id) markSaved("Saved to History"); }).catch((e) => console.warn(e));
+  }
+
+  async function renderProjectList() {
+    const list = await P.list();
+    $("projectSelect").innerHTML = list.map((p) => `<option value="${esc(p.name)}">${esc(p.name)}</option>`).join("");
+    $("projectSelect").value = proj.name;
+  }
+
+  async function openProject(name) {
+    // finish writing the project we're leaving
+    if (proj.name && state.mode === "play") { state.play = editor.value; projectSave(); }
+    clearTimeout(saveTimer);
+    await proj.saving;
+    const p = await P.open(name);
+    proj.name = p.name;
+    proj.saved = p.code;
+    state.play = p.code;
+    localStorage.setItem(PROJECT_KEY, p.name);
+    if (state.mode === "play") setCode(p.code);
+    await renderProjectList();
+    await registerProjectSounds(p.sounds);
+    markSaved("Opened");
+  }
+
+  async function registerProjectSounds(map) {
+    proj.sounds = map || {};
+    renderProjectSounds();
+    window.LoopWheel.refreshMySounds();
+    const names = Object.keys(proj.sounds);
+    if (!names.length) return;
+    await ready;
+    const base = `tidalsteps://project/${encodeURIComponent(proj.name)}/sounds/`;
+    const encoded = Object.fromEntries(names.map((n) => [n, proj.sounds[n].map((f) => f.split("/").map(encodeURIComponent).join("/"))]));
+    await window.samples(encoded, base);
+  }
+
+  function renderProjectSounds() {
+    const root = $("projectSoundList");
+    root.innerHTML = "";
+    $("projectSoundsTitle").textContent = proj.name ? `Sounds in “${proj.name}”` : "Project sounds";
+    const names = Object.keys(proj.sounds).sort();
+    if (!names.length) {
+      root.innerHTML = `<p class="empty-note">Drop audio files or a folder here, or use the button below. Each sub-folder becomes one sound, its files are <code>:0</code>, <code>:1</code> …</p>`;
+      return;
+    }
+    for (const name of names) {
+      const files = proj.sounds[name];
+      const w = document.createElement("span");
+      w.className = "sound project";
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.title = `Listen to ${name} (${files.length} file${files.length === 1 ? "" : "s"})`;
+      b.onclick = () => preview(name);
+      const c = document.createElement("span");
+      c.className = "count"; c.textContent = files.length > 1 ? "×" + files.length : "";
+      const a = document.createElement("button");
+      a.className = "add"; a.textContent = "+"; a.title = "Add " + name + " to your code";
+      a.onclick = () => insertSound(name, false, files.length);
+      const r = document.createElement("button");
+      r.className = "del"; r.textContent = "✎"; r.title = "Rename " + name;
+      r.onclick = () => openSoundNames({ mode: "rename", from: name });
+      const d = document.createElement("button");
+      d.className = "del"; d.textContent = "×"; d.title = "Remove " + name + " from this project";
+      d.onclick = async () => {
+        if (!confirm(`Remove “${name}” from this project? Its files are deleted from the project's sounds folder. Your original files are not touched.`)) return;
+        try { proj.sounds = await P.removeSound(proj.name, name); renderProjectSounds(); window.LoopWheel.refreshMySounds(); toast(`Removed ${name}`); }
+        catch (e) { showError(new Error(ipcMessage(e))); }
+      };
+      w.append(b, c, a, r, d);
+      root.appendChild(w);
+    }
+  }
+
+  // Same rule as the Mac app uses for folder names: lower case, letters/numbers/_, starts with a letter.
+  function cleanSoundName(raw) {
+    let n = String(raw || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+    if (n && !/^[a-z]/.test(n)) n = "s" + n;
+    return n;
+  }
+  const BUILT_IN = () => new Set([...window.DEMO_PACK.names, ...window.SOUNDS.flatMap((g) => g.items)]);
+  const baseName = (p) => String(p).split(/[\\/]/).pop();
+
+  // From the "Add sounds" button (opens a file picker) or files/folders dropped on the library.
+  // Nothing is copied until the user has seen and, if they like, changed the names.
+  async function addProjectSounds(paths) {
+    if (!proj.name) return;
+    try {
+      if (!paths) paths = await P.pickPaths();
+      if (!paths || !paths.length) return; // picker cancelled
+      const groups = await P.scanSounds(paths);
+      if (!groups.length) { showError(new Error("No audio files there. Try WAV, MP3, OGG, FLAC, M4A or AIFF.")); return; }
+      openSoundNames({ mode: "add", groups });
+    } catch (e) {
+      showError(new Error("Couldn't add those sounds: " + ipcMessage(e)));
+    }
+  }
+
+  let naming = null; // { mode: "add", groups } or { mode: "rename", from }
+
+  function openSoundNames(job) {
+    naming = job;
+    const add = job.mode === "add";
+    $("soundNameTitle").textContent = add ? (job.groups.length > 1 ? `Name your ${job.groups.length} sounds` : "Name your sound") : `Rename “${job.from}”`;
+    $("soundNameIntro").classList.toggle("hidden", !add);
+    $("soundNameOkBtn").textContent = add ? "Add to project" : "Rename";
+    $("soundNameCodeRow").classList.toggle("hidden", add || state.mode !== "play");
+    const rows = add ? job.groups : [{ sound: job.from, files: proj.sounds[job.from] || [] }];
+    $("soundNameRows").innerHTML = rows.map((g, i) => `
+      <div class="name-row" data-i="${i}">
+        <label class="field"><span>${add && rows.length > 1 ? `Sound ${i + 1}` : "Name"}</span>
+          <input type="text" maxlength="40" autocomplete="off" spellcheck="false" value="${esc(g.sound)}" /></label>
+        <div class="name-meta"><span>${g.files.length} file${g.files.length === 1 ? "" : "s"}</span><span class="use"></span></div>
+        <p class="name-note hidden"></p>
+        ${add ? `<details><summary>Files</summary><ul class="upload-files">${g.files.map((f, j) => `<li><code class="idx">${esc(g.sound)}${g.files.length > 1 ? ":" + j : ""}</code><span>${esc(baseName(f))}</span></li>`).join("")}</ul></details>` : ""}
+      </div>`).join("");
+    $("soundNameError").classList.add("hidden");
+    $("soundNameRows").querySelectorAll("input").forEach((inp) => inp.addEventListener("input", checkSoundNames));
+    checkSoundNames();
+    $("soundNameDialog").showModal();
+    const first = $("soundNameRows").querySelector("input");
+    first.focus();
+    first.select();
+  }
+
+  // Show how each name will be used, and warn about clashes. Returns the cleaned names, or null if one is empty.
+  function checkSoundNames() {
+    const add = naming.mode === "add";
+    const inputs = [...$("soundNameRows").querySelectorAll(".name-row")];
+    const names = inputs.map((row) => cleanSoundName(row.querySelector("input").value));
+    const builtIn = BUILT_IN();
+    let ok = true;
+    inputs.forEach((row, i) => {
+      const n = names[i];
+      const count = add ? naming.groups[i].files.length : (proj.sounds[naming.from] || []).length;
+      row.querySelector(".use").innerHTML = n ? `use it as <code>s("${esc(n)}${count > 1 ? ":0" : ""}")</code>` : "";
+      row.querySelectorAll("code.idx").forEach((c, j) => { c.textContent = (n || "name") + (count > 1 ? ":" + j : ""); });
+      const notes = [];
+      if (!n) { ok = false; notes.push("Type a name with at least one letter."); }
+      else {
+        const existing = proj.sounds[n];
+        if (existing && !(naming.mode === "rename" && n === naming.from)) notes.push(`This project already has “${n}” (${existing.length} file${existing.length === 1 ? "" : "s"}). These are added after them, starting at ${n}:${existing.length}.`);
+        if (builtIn.has(n)) notes.push(`While this project is open, “${n}” plays your sound instead of the built-in one.`);
+        if (add && names.indexOf(n) !== i) notes.push(`Same name as sound ${names.indexOf(n) + 1}: they become one sound.`);
+        if (n !== row.querySelector("input").value.trim()) notes.push(`Names can only use a–z, 0–9 and _, so it becomes “${n}”.`);
+      }
+      const note = row.querySelector(".name-note");
+      note.innerHTML = notes.map(esc).join("<br>");
+      note.classList.toggle("hidden", !notes.length);
+    });
+    $("soundNameOkBtn").disabled = !ok;
+    return ok ? names : null;
+  }
+
+  async function confirmSoundNames() {
+    const names = checkSoundNames();
+    if (!names) return;
+    const err = $("soundNameError");
+    err.classList.add("hidden");
+    $("soundNameOkBtn").disabled = true;
+    try {
+      if (naming.mode === "add") {
+        const r = await P.importGroups(proj.name, naming.groups.map((g, i) => ({ sound: names[i], files: g.files })));
+        $("soundNameDialog").close();
+        await registerProjectSounds(r.sounds);
+        const first = r.added[0].sound;
+        showInfo(`🎉 Added ${r.added.map((a) => `<code>${esc(a.sound)}</code> (${a.files} file${a.files === 1 ? "" : "s"})`).join(", ")} to this project. Use it like any other sound: <code>s("${esc(first)}")</code>`);
+        preview(first);
+      } else {
+        const from = naming.from;
+        const r = await P.renameSound(proj.name, from, names[0]);
+        $("soundNameDialog").close();
+        await registerProjectSounds(r.sounds);
+        if (r.sound !== from && state.mode === "play" && $("soundNameCode").checked) {
+          renameInCode(from, r.sound);
+          // the old files are gone: switch the playing pattern to the new name right away
+          if (state.playing) play();
+        }
+        toast(`Renamed ${from} → ${r.sound}`);
+      }
+    } catch (e) {
+      err.textContent = ipcMessage(e);
+      err.classList.remove("hidden");
+    } finally {
+      $("soundNameOkBtn").disabled = false;
+    }
+  }
+
+  // Replace a sound name inside the code's "…" strings only (s("kick:1 ~ kick") → s("boom:1 ~ boom")).
+  function renameInCode(from, to) {
+    // sound names are only a–z, 0–9 and _, so they need no escaping in a RegExp
+    const word = new RegExp(`(^|[^\\w.])${from}(?!\\w)`, "g");
+    const code = editor.value.replace(/"([^"\n]*)"/g, (m, inner) => `"${inner.replace(word, `$1${to}`)}"`);
+    if (code !== editor.value) replaceCodeUndoable(code);
+  }
+
+  $("soundNameOkBtn").onclick = confirmSoundNames;
+  $("soundNameCancelBtn").onclick = () => $("soundNameDialog").close();
+  $("soundNameRows").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); confirmSoundNames(); } });
+
+  function fmtTime(t) {
+    return new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  async function initProjects(sharedCode) {
+    $("projectBar").classList.remove("hidden");
+    $("projectSounds").classList.remove("hidden");
+    $("playSaveNote").textContent = "Make anything you like. Your code is saved in the project folder as you type, and a copy goes into History every time you press Play.";
+    $("uploadBtn").textContent = "⬆ Add sounds or a folder";
+    $("downloadBtn").classList.add("hidden"); // the project folder already is the file
+    $("shareBtn").classList.add("hidden"); // share links point at the website, not the app
+    try { $("projectRoot").textContent = await P.root(); } catch {}
+
+    $("projectSelect").onchange = (e) => openProject(e.target.value).catch((err) => showError(new Error(ipcMessage(err))));
+    $("projectRevealBtn").onclick = () => P.reveal(proj.name);
+    $("projectNewBtn").onclick = () => {
+      $("projectName").value = "";
+      $("projectCopy").checked = false;
+      $("projectError").classList.add("hidden");
+      $("projectDialog").showModal();
+      $("projectName").focus();
+    };
+    const create = async () => {
+      try {
+        const name = await P.create($("projectName").value, $("projectCopy").checked ? editor.value : NEW_PROJECT_CODE);
+        $("projectDialog").close();
+        if (state.mode !== "play") setMode("play");
+        await openProject(name);
+        toast(`Created “${name}”`);
+      } catch (e) {
+        $("projectError").textContent = ipcMessage(e);
+        $("projectError").classList.remove("hidden");
+      }
+    };
+    $("projectCreateBtn").onclick = create;
+    $("projectName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); create(); } });
+    $("projectCancelBtn").onclick = () => $("projectDialog").close();
+
+    $("projectHistoryBtn").onclick = async () => {
+      const items = await P.history(proj.name);
+      $("historyList").innerHTML = items.length
+        ? items.map((h) => `<li><button data-id="${esc(h.id)}"><time>${esc(fmtTime(h.time))}</time><code>${esc(h.preview)}</code><span class="n">${h.bpm ? h.bpm + " BPM · " : ""}${h.lines} lines</span></button></li>`).join("")
+        : `<li class="empty-note">Nothing yet. Press Play and a copy shows up here.</li>`;
+      $("historyDialog").showModal();
+    };
+    $("historyList").onclick = async (e) => {
+      const b = e.target.closest("button[data-id]");
+      if (!b) return;
+      const code = await P.readHistory(proj.name, b.dataset.id);
+      $("historyDialog").close();
+      if (state.mode !== "play") setMode("play");
+      replaceCodeUndoable(code);
+      toast("Loaded from History. ⌘Z brings back what you had.");
+    };
+    $("historyCloseBtn").onclick = () => $("historyDialog").close();
+
+    // Open the last project, or make the first one from the code you already had.
+    const list = await P.list();
+    let name = localStorage.getItem(PROJECT_KEY);
+    if (sharedCode != null) name = await P.create("Shared code", sharedCode);
+    else if (!list.some((p) => p.name === name)) name = list[0] ? list[0].name : await P.create("My first project", state.play || PLAY_DEFAULT);
+    await openProject(name);
+  }
+
   /* ---------------- start ---------------- */
   renderLibrary();
   renderMySounds();
   renderOutput();
   if (state.output === "superdirt") window.SuperDirt.connect().catch(() => {});
   const shared = /#code=([\w-]+)/.exec(location.hash);
+  let sharedCode = null;
   if (shared) {
-    try { state.play = b64.dec(shared[1]); } catch {}
+    try { state.play = sharedCode = b64.dec(shared[1]); } catch {}
     history.replaceState(null, "", location.pathname);
     state.mode = "learn";
     setMode("play");
   } else {
     openLesson(state.lesson);
   }
+  if (APP) initProjects(sharedCode).catch((e) => showError(new Error("Couldn't open your projects folder: " + ipcMessage(e))));
 })();

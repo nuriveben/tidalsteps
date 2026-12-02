@@ -58,13 +58,22 @@ No internet connection is needed. Strudel is stored in `vendor/`, and the sounds
 
 ### Mac app (in progress)
 
-The same app also runs as a Mac app that works fully offline. It keeps your progress, code and sounds in its own storage (`~/Library/Application Support/TidalSteps`).
+The same app also runs as a Mac app that works fully offline. In the app, Free play works with **projects**: folders in `~/Documents/TidalSteps`.
+
+```
+~/Documents/TidalSteps/My first project/
+  main.strudel        your code, saved as you type (plain text: open it in any editor)
+  history/            a copy every time you press Play with changed code (last 300 kept)
+  sounds/kick/        your samples: s("kick:0"), s("kick:1") …
+```
+
+Drop audio files or a whole folder on the Sound library to add sounds to the project: each sub-folder becomes one sound, like Tidal's Dirt-Samples. Before anything is copied you can rename each sound (that's the name you type in your code), and later rename it with ✎; TidalSteps can change the name in your code too. Lesson progress and settings stay in the app's own storage (`~/Library/Application Support/TidalSteps`).
 
 ```bash
 cd desktop && npm install && npm start
 ```
 
-`npm run selftest` starts the app with every internet request blocked, plays a short tune using every demo sound, and prints the result.
+`npm run selftest` starts the app in a throwaway folder with every internet request blocked. It plays every demo sound, imports a sound folder into a project, checks autosave and History, and prints the result.
 
 ### Publish it for free
 
