@@ -117,6 +117,10 @@
     <aside class="library" id="library">
       <div class="panel-title">🎛 Sound library</div>
       <p class="sub">Click a name to hear it. <b>+</b> adds it to your code.</p>
+      <div class="sound-group">My sounds</div>
+      <div id="mySoundList"></div>
+      <button class="btn ghost small upload-btn" id="uploadBtn">⬆ Add your own sounds</button>
+      <input type="file" id="uploadInput" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aif,.aiff" multiple hidden />
       <div id="soundList"></div>
       <div class="panel-title" style="margin-top:1.2rem">📖 Words to know</div>
       <dl id="glossaryList" class="glossary"></dl>
@@ -160,11 +164,29 @@
     </details>
   </dialog>
 
+  <dialog class="dirt-dialog" id="uploadDialog">
+    <h2>⬆ Add your own sounds</h2>
+    <p>Give these sounds one name. Each file gets a number, just like the built-in sounds.</p>
+    <label class="field">
+      <span>Name</span>
+      <input type="text" id="uploadName" maxlength="24" autocomplete="off" spellcheck="false" placeholder="e.g. mykick" />
+    </label>
+    <ul class="upload-files" id="uploadFiles"></ul>
+    <p class="sub">Your files stay in this browser. They are not uploaded anywhere.</p>
+    <div class="dirt-status error hidden" id="uploadError"></div>
+    <div class="row-btns">
+      <button class="btn play" id="uploadSaveBtn">Save sounds</button>
+      <button class="btn ghost hidden" id="uploadReplaceBtn">Replace the old ones</button>
+      <button class="btn ghost" id="uploadCancelBtn">Cancel</button>
+    </div>
+  </dialog>
+
   <div class="toast hidden" id="toast"></div>
 
   <script src="js/lessons.js"></script>
   <script src="js/tidal.js"></script>
   <script src="js/superdirt.js"></script>
+  <script src="js/mysounds.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

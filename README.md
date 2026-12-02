@@ -11,6 +11,7 @@ TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://t
 - **Friendly error messages.** "There's no sound called 'bdx'" instead of a stack trace
 - **Built for real Tidal.** Each step shows the same code in TidalCycles (Haskell) syntax, and your own code is translated automatically, so you can take it to Tidal + SuperCollider when you're ready
 - **Free play mode** with a sound library, auto-save, share links and download
+- **Your own sounds.** Upload WAV/MP3/OGG/FLAC/M4A files, or drop them on the Sound library, give them a name, and use them like any built-in sound: `s("mykick:0 mykick:1")`. Files stay in your browser and are never uploaded to a server
 
 ## How it works
 
@@ -38,7 +39,7 @@ TidalSteps (browser) ──WebSocket :8080──▶ npx @strudel/osc ──OSC :
 3. In a terminal, run `npx @strudel/osc` (Strudel's official bridge) and leave it open.
 4. In TidalSteps, choose **Sound → SuperDirt** and press Play.
 
-Browser synths are swapped for the closest SuperDirt synths (`sawtooth` → `supersaw`, `square` → `supersquare`, `triangle`/`sine`/`piano` → `superpiano`). `.bank()` drum machines are browser-only, so SuperDirt plays the plain sample instead. Use Chrome, Edge or Firefox; Safari may block a website from connecting to `localhost`.
+Browser synths are swapped for the closest SuperDirt synths (`sawtooth` → `supersaw`, `square` → `supersquare`, `triangle`/`sine`/`piano` → `superpiano`). `.bank()` drum machines are browser-only, so SuperDirt plays the plain sample instead. Sounds you upload live in the browser only: to use them with SuperDirt, put the files in a folder with the same name and load it in SuperCollider with `~dirt.loadSoundFiles("/path/to/folder");`. Use Chrome, Edge or Firefox; Safari may block a website from connecting to `localhost`.
 
 ## Run it
 
@@ -67,6 +68,7 @@ css/style.css     all styling
 js/lessons.js     the course: lessons, glossary, sound library  ← edit this to add lessons
 js/tidal.js       Strudel → TidalCycles translator
 js/superdirt.js   optional output to SuperDirt via the @strudel/osc bridge
+js/mysounds.js    learners' own samples, saved in the browser (IndexedDB)
 js/app.js         editor, audio engine, visualiser, progress, checks
 scripts/serve.mjs tiny local web server
 ```

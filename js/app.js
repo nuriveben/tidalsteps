@@ -49,7 +49,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   /* ---------------- audio engine ---------------- */
   let repl = null;
   const ready = window.initStrudel({
-    prebake: () => Promise.all(SAMPLE_PACKS.map((p) => window.samples(p))),
+    prebake: () => Promise.all(SAMPLE_PACKS.map((p) => window.samples(p))).then(() => window.MySounds.registerAll()),
     onEvalError: (e) => { lastError = e; },
   }).then((r) => {
     repl = r;
@@ -526,15 +526,111 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     }
   }
 
-  async function preview(name) {
+  /* ---------------- my sounds (uploads) ---------------- */
+  async function renderMySounds() {
+    const root = $("mySoundList");
+    let entries = [];
+    try { entries = await window.MySounds.list(); } catch (e) { console.warn(e); }
+    root.innerHTML = "";
+    if (!entries.length) {
+      root.innerHTML = `<p class="empty-note">Record a sound on your phone, or use any WAV/MP3 file. You can also drop files here.</p>`;
+      return;
+    }
+    for (const e of entries) {
+      const w = document.createElement("span");
+      w.className = "sound mine";
+      const b = document.createElement("button");
+      b.textContent = e.name;
+      b.title = `Listen to ${e.name} (${e.files.length} file${e.files.length === 1 ? "" : "s"}: ${e.files.map((f, i) => `${e.name}:${i} = ${f.fileName}`).join(", ")})`;
+      b.onclick = () => preview(e.name);
+      const c = document.createElement("span");
+      c.className = "count"; c.textContent = e.files.length > 1 ? "×" + e.files.length : "";
+      const a = document.createElement("button");
+      a.className = "add"; a.textContent = "+"; a.title = "Add " + e.name + " to your code";
+      a.onclick = () => insertSound(e.name, false, e.files.length);
+      const d = document.createElement("button");
+      d.className = "del"; d.textContent = "×"; d.title = "Delete " + e.name;
+      d.onclick = async () => {
+        if (!confirm(`Delete your sound “${e.name}”? This removes it from this browser and can't be undone.`)) return;
+        await window.MySounds.remove(e.name);
+        renderMySounds();
+        toast(`Deleted ${e.name}`);
+      };
+      w.append(b, c, a, d);
+      root.appendChild(w);
+    }
+  }
+
+  let pendingFiles = [];
+  const upDialog = $("uploadDialog");
+
+  function openUpload(files) {
+    pendingFiles = [...files].filter((f) => f.type.startsWith("audio/") || /\.(wav|mp3|ogg|oga|flac|m4a|aac|aif|aiff|webm|opus)$/i.test(f.name));
+    if (!pendingFiles.length) { showError(new Error("Those don't look like audio files. Try WAV, MP3, OGG, FLAC or M4A.")); return; }
+    pendingFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    $("uploadName").value = window.MySounds.cleanName(pendingFiles[0].name) || "mysound";
+    $("uploadError").classList.add("hidden");
+    $("uploadReplaceBtn").classList.add("hidden");
+    renderUploadList();
+    upDialog.showModal();
+    $("uploadName").select();
+  }
+
+  function renderUploadList() {
+    const name = window.MySounds.cleanName($("uploadName").value) || "name";
+    $("uploadFiles").innerHTML = pendingFiles
+      .map((f, i) => `<li><code>${esc(name)}${pendingFiles.length > 1 ? ":" + i : ""}</code><span>${esc(f.name)}</span></li>`)
+      .join("");
+  }
+  $("uploadName").addEventListener("input", renderUploadList);
+  $("uploadName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); saveUpload(false); } });
+
+  async function saveUpload(replace) {
+    const err = $("uploadError");
+    err.classList.add("hidden");
+    $("uploadSaveBtn").disabled = true;
+    try {
+      await ready;
+      const entry = await window.MySounds.add($("uploadName").value, pendingFiles, { replace });
+      upDialog.close();
+      await renderMySounds();
+      const ex = entry.files.length > 1 ? `s("${entry.name}:0 ${entry.name}:1")` : `s("${entry.name}")`;
+      showInfo(`🎉 Saved! Use it like any other sound: <code>${esc(ex)}</code>. Click <b>+</b> next to it to add it to your code.`);
+      preview(entry.name);
+    } catch (e) {
+      err.textContent = e.message;
+      err.classList.remove("hidden");
+      $("uploadReplaceBtn").classList.toggle("hidden", e.code !== "exists");
+    } finally {
+      $("uploadSaveBtn").disabled = false;
+    }
+  }
+
+  $("uploadBtn").onclick = () => $("uploadInput").click();
+  $("uploadInput").onchange = (e) => { openUpload(e.target.files); e.target.value = ""; };
+  $("uploadSaveBtn").onclick = () => saveUpload(false);
+  $("uploadReplaceBtn").onclick = () => saveUpload(true);
+  $("uploadCancelBtn").onclick = () => upDialog.close();
+
+  // drag & drop audio files onto the Sound library
+  const lib = $("library");
+  lib.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); lib.classList.add("dragging"); } });
+  lib.addEventListener("dragleave", (e) => { if (!lib.contains(e.relatedTarget)) lib.classList.remove("dragging"); });
+  lib.addEventListener("drop", (e) => { e.preventDefault(); lib.classList.remove("dragging"); openUpload(e.dataTransfer.files); });
+
+  async function preview(name, n = 0) {
     await ready;
     try {
       const ac = window.getAudioContext();
       if (ac.state !== "running") await ac.resume();
       const isSynth = ["sine", "triangle", "square", "sawtooth", "white", "pink", "brown"].includes(name);
       const tonal = isSynth || ["piano", "superpiano"].includes(name);
-      const value = tonal ? { s: name, note: "c4", gain: 0.6 } : { s: name, n: 0 };
-      if (state.output === "superdirt") {
+      const value = tonal ? { s: name, note: "c4", gain: 0.6 } : { s: name, n };
+      const own = window.MySounds.isOwn(name);
+      if (state.output === "superdirt" && own) {
+        showInfo(`Your own sounds play in the <b>browser</b> only. To use <code>${esc(name)}</code> with SuperDirt, put the files in a folder named <code>${esc(name)}</code> and load it in SuperCollider with <code>~dirt.loadSoundFiles("/path/to/${esc(name)}");</code>`);
+      }
+      if (state.output === "superdirt" && !own) {
         if (await ensureDirt()) window.SuperDirt.playNow(value);
         return;
       }
@@ -544,7 +640,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     }
   }
 
-  function insertSound(name, isSynth) {
+  function insertSound(name, isSynth, variations = 1) {
     const start = editor.selectionStart;
     const before = editor.value.slice(0, start);
     const quotes = (before.match(/"/g) || []).length;
@@ -559,7 +655,9 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
         // turn the existing single pattern into a layer so both play
         code = code.replace(/^(?!\s*(\/\/|set|$))/m, "$: ");
       }
-      const line = isSynth ? `$: note("c3 e3 g3 c4").s("${name}")` : `$: s("${name}*4")`;
+      const line = isSynth ? `$: note("c3 e3 g3 c4").s("${name}")`
+        : variations > 1 ? `$: n("${[...Array(Math.min(variations, 4)).keys()].join(" ")}").s("${name}")`
+        : `$: s("${name}*4")`;
       editor.value = (code ? code + "\n" : "") + line;
       editor.dispatchEvent(new Event("input"));
     }
@@ -664,6 +762,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
 
   /* ---------------- start ---------------- */
   renderLibrary();
+  renderMySounds();
   renderOutput();
   if (state.output === "superdirt") window.SuperDirt.connect().catch(() => {});
   const shared = /#code=([\w-]+)/.exec(location.hash);
