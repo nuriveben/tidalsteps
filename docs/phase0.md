@@ -7,7 +7,7 @@ Raw numbers: [`spikes/results-electron.jsonl`](../spikes/results-electron.jsonl)
 |---|---|---|
 | 1 | Can we render WAV faster than real time? | **GO** |
 | 2 | Can Electron pick the output device on macOS? | **GO** |
-| 2b | Multichannel audio interfaces (outputs 3–4 …) | **UNVERIFIED**: no multichannel interface on this Mac |
+| 2b | Multichannel audio interfaces (outputs 3–4 …) | **GO**: Audient EVO16 opened with all 24 outputs (ear check of outputs 3–4 still to do) |
 | 3 | Does timing hold while the screen is busy? | **GO, with the audio engine in its own process** (required) |
 | 4 | Live to speakers + cue to headphones at the same time | **GO**, with periodic re-sync |
 | 5 | Loop Wheel prototype | **Done**: in the web app as the "Loop Wheel" mode |
@@ -33,7 +33,8 @@ Spike: [`spikes/electron/`](../spikes/electron/), run with `npx electron .` in t
 
 - `AudioContext({ sinkId })` works in Electron 45, and `setSinkId` exists.
 - All 3 outputs on this Mac were listed by name and opened: headphones (48 kHz, 5.3 ms base latency, 13 ms output latency) and MacBook speakers (44.1 kHz, 5.8 / 28 ms).
-- **Multichannel is unverified.** Both built-in outputs are stereo, so channels 3+ could not be tested. To check with your interface: plug it in, run the spike again, and look at `maxChannels` for it.
+- **Multichannel: GO.** With an Audient EVO16 plugged in, Electron listed it by name, reported `maxChannels: 24`, and opened an AudioContext with all 24 output channels (44.1 kHz). The timing results were the same as without it.
+- Still to check: that sound sent to channels 3–4 actually comes out of outputs 3–4 (an ear test). The EVO16 also reports `outputLatency: 0`, which is not real. The app must not trust that number for latency compensation; it needs a user-set offset.
 
 ## 3. Timing under a busy screen: GO only with a separate audio process
 
@@ -54,9 +55,16 @@ Strudel never plays a note late; it **drops** the notes it can't make in time ("
 
 The test ran two AudioContexts at the same time: live on the headphone output, cue on the MacBook speakers. The two are different hardware with different clocks (48 kHz vs 44.1 kHz).
 
-- Drift after 20 s: **0.5 ms** (jitter up to 6 ms, from reading the clocks).
-- 0.5 ms per 20 s would be about 90 ms per hour if left alone. **So:** the cue engine re-aligns to the live clock every cycle, instead of running freely. A drift that small stays inaudible within one cycle.
-- With one interface (outputs 1–2 live, 3–4 cue) there is only one clock, so there's no drift at all. That still needs to be confirmed on a real multichannel interface (see 2b).
+| Live | Cue | Drift after 20 s |
+|---|---|---|
+| Headphones | MacBook speakers (run 1) | 0.5 ms |
+| Headphones | MacBook speakers (run 2) | 5.9 ms |
+| Headphones | Audient EVO16 | 0.5 ms |
+
+Jitter from reading the clocks is up to 6 ms in every run.
+
+- The worst case, 5.9 ms per 20 s, would be about 1 s per hour if left alone. **So:** the cue engine re-aligns to the live clock every cycle, instead of running freely. Even at the worst rate, that is under 1 ms of drift within one 2-second cycle, which you can't hear.
+- With one interface (outputs 1–2 live, 3–4 cue) there is only one clock, so there should be no drift at all. The EVO16 opens with 24 outputs (see 2b), but this exact setup still needs its own test.
 
 ## 5. Loop Wheel prototype: done
 
@@ -93,4 +101,5 @@ Pack size is about 2–4 MB. The licence texts go in the pack's `LICENSES/` fold
 - Phase 3 (Export): renders run in a separate hidden window, one per export.
 - Phase 4 (Gig mode): the separate audio process goes first, because everything else depends on it. The cue engine syncs to the live clock every cycle.
 - Phase 1: rewrite the lessons for the demo-pack sound names.
-- Still open: test multichannel output on a real audio interface.
+- Multichannel interfaces work (EVO16, 24 outputs). Still open: an ear test of outputs 3–4, and live + cue on one interface. Both can wait for the Phase 4 cue engine.
+- Latency compensation uses a user-set offset, because interfaces may report `outputLatency: 0`.

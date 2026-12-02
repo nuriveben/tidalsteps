@@ -188,7 +188,7 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
     <p class="lede">The plan for turning the in-browser course into a Mac app you can play a gig with: it works offline, keeps your projects as real files, talks to your audio interface, exports WAV and MP3, lets you cue the next loop on headphones before the room hears it, and adds a Loop Wheel as a friendly view of your code. Every loop is code.</p>
     <dl class="meta">
       <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
-      <div><dt>Stage</dt><dd>Phase 0 · nearly done</dd></div>
+      <div><dt>Stage</dt><dd>Phase 0 · tests done, your wheel try-out left</dd></div>
       <div><dt>1.0 target</dt><dd id="totalWeeks">~20 weeks</dd></div>
       <div><dt>Platform</dt><dd>macOS (Apple silicon + Intel)</dd></div>
     </dl>
@@ -348,7 +348,7 @@ const PHASES = [
     tasks: [
       { t: "Check the browser audio engine can render faster than real time (for WAV export)", done: true },
       { t: "Pick the output device from Electron on macOS", done: true },
-      "Test a multichannel audio interface (needs your interface plugged in)",
+      { t: "Test a multichannel audio interface (Audient EVO16)", done: true },
       { t: "Measure timing: 16th notes at 180 BPM while the screen is busy", done: true },
       { t: "Two outputs at once: live to the speakers, cue to headphones, in time", done: true },
       { t: "Clickable Loop Wheel prototype inside today's web app", done: true },
@@ -356,9 +356,9 @@ const PHASES = [
     ],
     findings: [
       "<b>Export: go.</b> Strudel rendered 32 s of audio in 2.8 s (11.5× real time). It stops live playback while it renders, so each export runs in its own hidden window.",
-      "<b>Audio device: go.</b> Electron lists and opens each Mac output by name.",
+      "<b>Audio device: go.</b> Electron lists and opens each Mac output by name. An Audient EVO16 opened with all 24 outputs. It reports 0 ms output latency, which isn't true, so latency gets a user-set offset.",
       "<b>Timing: go, with conditions.</b> Notes are never late, but when the screen freezes for 120 ms, 14% of notes are dropped (30% at 250 ms). The separate audio process is required, so it goes first in Phase 4.",
-      "<b>Cue on headphones: go.</b> Speakers and headphones drifted 0.5 ms in 20 s. The cue engine re-syncs to the live clock every cycle.",
+      "<b>Cue on headphones: go.</b> Two separate outputs drifted 0.5–5.9 ms in 20 s. The cue engine re-syncs to the live clock every cycle.",
       "<b>Demo pack:</b> uzu-drumkit (public domain) for drums, VCSL (CC0) for arpy, bass, piano and toms. Dirt-Samples has no licence. The lessons need new sound names in Phase 1.",
     ],
     done: "every question has a written go / no-go, and you've played with the wheel prototype." },
