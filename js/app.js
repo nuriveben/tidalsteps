@@ -79,14 +79,15 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       if (state.output === "superdirt" && !(await ensureDirt())) return;
       const pat = await evalCode(code, true);
       evalFailed = !pat;
-      if (!pat) { showError(lastError || new Error("unknown")); return; }
+      if (!pat) { showProblem(lastError || new Error("unknown")); return; }
       state.pattern = pat;
       state.patternCode = code;
       state.playing = true;
       resetRows();
       updatePlayButton();
+      showWarnings(code, pat);
     } catch (e) {
-      showError(e);
+      showProblem(e);
     } finally {
       $("playBtn").disabled = false;
     }
@@ -141,7 +142,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     const msg = String(d.message || "");
     if (/\[eval\] error/.test(msg)) lastError = new Error(msg.replace(/^\[eval\] error:\s*/, ""));
     const nf = /sound (\S+) not found/i.exec(msg);
-    if (nf && !evalFailed) showError(new Error(`sound ${nf[1]} not found`));
+    if (nf && !evalFailed && !shownNotFound.has(nf[1])) { shownNotFound.add(nf[1]); showProblem(new Error(`sound ${nf[1]} not found`)); }
   });
 
   /* ---------------- friendly error messages ---------------- */
@@ -163,6 +164,103 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     el.className = "message error";
     el.innerHTML = "😕 " + friendly(err) + (evalFailed && state.playing ? ` <span class="sub">(Your last working version keeps playing until you fix it.)</span>` : "");
   }
+  /* ---------------- code doctor: hints to fix the code ---------------- */
+  const shownNotFound = new Set(); // don't repeat the same "sound not found" every cycle
+  let doctorHints = [];
+  let errLine = -1;
+
+  function doctorCtx(extra = {}) {
+    const P = window.Pattern && window.Pattern.prototype;
+    const methods = new Set(P ? Object.getOwnPropertyNames(P) : []);
+    const functions = new Set([...methods, ...Object.keys(window).filter((k) => typeof window[k] === "function"),
+      // only defined while code runs
+      "rev", "setcpm", "setcps", "setCpm", "setCps", "all", "each", "hush", "samples"]);
+    const sounds = new Set(Object.keys((window.soundMap && window.soundMap.get()) || {}));
+    const preferredSounds = window.SOUNDS.flatMap((g) => g.items);
+    return { methods, functions, sounds, preferredSounds, ...extra };
+  }
+
+  // An error happened: explain it, and add the doctor's hints underneath.
+  function showProblem(err) {
+    showError(err);
+    if (String(err && err.message) === "superdirt-offline") return;
+    let hints = [];
+    try { hints = window.CodeDoctor.diagnose(editor.value, doctorCtx({ error: err })); } catch (e) { console.warn(e); }
+    const pos = /\((\d+):\d+\)/.exec(String(err && err.message));
+    errLine = hints.length && hints[0].line >= 0 ? hints[0].line : pos ? +pos[1] - 1 : -1;
+    refreshEditor();
+    // for these, the general error text would only confuse: the hint says it all
+    if (hints[0] && ["tidal-syntax", "curly-quotes"].includes(hints[0].id)) $("message").innerHTML = "😕 This code needs a small change before it can play.";
+    renderHints(hints, "error");
+  }
+
+  // The code runs, but maybe not the way the learner meant.
+  const WARNINGS = ["only-last-plays", "unknown-sound", "notes-in-s", "silent", "silent-gain", "decimal-comma"];
+  function showWarnings(code, pat) {
+    errLine = -1;
+    shownNotFound.clear();
+    let hints = [];
+    try { hints = window.CodeDoctor.diagnose(code, doctorCtx({ pattern: pat })).filter((h) => WARNINGS.includes(h.id)); } catch (e) { console.warn(e); }
+    if (!hints.length) { refreshEditor(); return; }
+    errLine = hints[0].line;
+    refreshEditor();
+    const el = $("message");
+    el.className = "message info";
+    el.innerHTML = "🤔 Your code plays, but have a look:";
+    renderHints(hints, "info");
+  }
+
+  function renderHints(hints, kind) {
+    doctorHints = hints;
+    if (!hints.length) return;
+    const items = hints.slice(0, 3).map((h, i) =>
+      `<li>${h.html}${h.fix ? ` <button class="btn small fix-btn" data-fix="${i}">🔧 Fix it</button>` : ""}</li>`).join("");
+    $("message").insertAdjacentHTML("beforeend",
+      `<div class="doctor ${kind}"><div class="doctor-title">🩺 How to fix it</div><ul>${items}</ul></div>`);
+  }
+
+  function applyFix(i) {
+    const h = doctorHints[i];
+    if (!h || !h.fix) return;
+    editor.focus();
+    editor.select();
+    // insertText keeps the change in the undo history (Ctrl/⌘ + Z)
+    if (!document.execCommand("insertText", false, h.fix)) { editor.value = h.fix; editor.dispatchEvent(new Event("input")); }
+    refreshEditor();
+    toast("🔧 Fixed! Ctrl/⌘ + Z to undo");
+    play();
+  }
+
+  // "Help me fix it" button: look at the code even when no error was shown.
+  async function helpMe() {
+    const code = editor.value;
+    hideMessage();
+    let err = null, pat = null;
+    if (code.trim()) {
+      try { pat = await patternFor(code); } catch (e) { err = e; }
+    }
+    if (err) { showProblem(err); return; }
+    let hints = [];
+    try { hints = window.CodeDoctor.diagnose(code, doctorCtx({ pattern: pat })); } catch (e) { console.warn(e); }
+    errLine = hints.length ? hints[0].line : -1;
+    refreshEditor();
+    const el = $("message");
+    if (hints.length) {
+      el.className = "message info";
+      el.innerHTML = "Here's what I noticed:";
+      renderHints(hints, "info");
+    } else {
+      el.className = "message info";
+      el.innerHTML = `🩺 I can't spot a mistake. Some things to check:
+        <ul class="checklist">
+          <li>Did you press <b>▶ Play</b> (or <b>Update</b>) after changing the code?</li>
+          <li>Is your computer's volume up, and is the right speaker or headphone selected?</li>
+          <li>Is <b>Sound</b> set to <b>Browser</b>? In SuperDirt mode, SuperCollider must be running.</li>
+          <li>Still stuck? Press <b>↺ Reset code</b> to get the example back, then change one thing at a time.</li>
+        </ul>`;
+    }
+  }
+
   function showInfo(html) {
     const el = $("message");
     el.className = "message info";
@@ -176,7 +274,15 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   const editor = $("code");
 
   function highlight(code) {
-    const re = /(\/\/[^\n]*)|("[^"\n]*"?|'[^'\n]*'?|`[^`]*`?)|(\$:|_\$:)|(\b\d*\.?\d+\b)|([A-Za-z_]\w*)(?=\s*\()/g;
+    // highlight line by line, so a problem line can be marked
+    return code.split("\n").map((line, i) => {
+      const h = highlightLine(line);
+      return i === errLine ? `<span class="err-line">${h || " "}</span>` : h;
+    }).join("\n") + "\n";
+  }
+
+  function highlightLine(code) {
+    const re = /(\/\/.*)|("[^"]*"?|'[^']*'?|`[^`]*`?)|(\$:|_\$:)|(\b\d*\.?\d+\b)|([A-Za-z_]\w*)(?=\s*\()/g;
     let out = "", last = 0, m;
     while ((m = re.exec(code))) {
       out += esc(code.slice(last, m.index));
@@ -188,7 +294,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       last = re.lastIndex;
     }
     out += esc(code.slice(last));
-    return out + "\n";
+    return out;
   }
 
   function refreshEditor() {
@@ -205,6 +311,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
 
   let saveTimer;
   editor.addEventListener("input", () => {
+    errLine = -1;
     refreshEditor();
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -230,6 +337,11 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   });
 
   $("playBtn").onclick = play;
+  $("helpBtn").onclick = helpMe;
+  $("message").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fix]");
+    if (b) applyFix(+b.dataset.fix);
+  });
   $("stopBtn").onclick = stop;
   $("resetCodeBtn").onclick = () => {
     const code = state.mode === "learn" ? LESSONS[state.lesson].code : PLAY_DEFAULT;
@@ -423,7 +535,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       const pat = await patternFor(code);
       result = l.check(makeCtx(code, pat));
     } catch (e) {
-      showError(e);
+      showProblem(e);
       fb.className = "feedback notyet";
       fb.innerHTML = "Fix the problem above first, then check again.";
       return;

@@ -9,6 +9,7 @@ TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://t
 - **See what you hear.** A live picture shows every sound in the cycle as it plays
 - **Plain-language explanations.** Words like *cycle* or *pattern* show a short explanation when you hover over them
 - **Friendly error messages.** "There's no sound called 'bdx'" instead of a stack trace
+- **Code doctor.** When code doesn't work, TidalSteps marks the problem line, explains the likely mistake and offers a one-click **🔧 Fix it** (undo with Ctrl/⌘+Z). It catches missing quotes and brackets, typos in function and sound names (`fsat` → `fast`, `sdd` → `sd`), missing dots and commas, decimal commas (`0,5` → `0.5`), curly quotes, notes written with `s()`, patterns that need `$:`, and even TidalCycles code pasted in (`d1 $ s "bd" # room 0.3` → `$: s("bd").room(0.3)`). The **🩺 Help me fix it** button checks your code any time. It's rule-based and works offline
 - **Built for real Tidal.** Each step shows the same code in TidalCycles (Haskell) syntax, and your own code is translated automatically, so you can take it to Tidal + SuperCollider when you're ready
 - **Free play mode** with a sound library, auto-save, share links and download
 - **Your own sounds.** Upload WAV/MP3/OGG/FLAC/M4A files, or drop them on the Sound library, give them a name, and use them like any built-in sound: `s("mykick:0 mykick:1")`. Files stay in your browser and are never uploaded to a server
@@ -69,6 +70,8 @@ js/lessons.js     the course: lessons, glossary, sound library  ← edit this to
 js/tidal.js       Strudel → TidalCycles translator
 js/superdirt.js   optional output to SuperDirt via the @strudel/osc bridge
 js/mysounds.js    learners' own samples, saved in the browser (IndexedDB)
+js/doctor.js      code doctor: finds common mistakes and suggests fixes
+tests/            run with: node tests/doctor.test.mjs
 js/app.js         editor, audio engine, visualiser, progress, checks
 scripts/serve.mjs tiny local web server
 ```

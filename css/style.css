@@ -148,6 +148,16 @@ dfn:hover::after, dfn:focus::after {
 .message.error { background: rgba(255,107,107,.12); color: #ffc1c1; }
 .message.info { background: rgba(22,194,168,.1); color: #bff3ea; }
 
+/* ---------- code doctor ---------- */
+.err-line { background: rgba(255,107,107,.16); box-shadow: inset 3px 0 0 var(--danger); border-radius: 3px; }
+.doctor { margin-top: .6rem; padding: .6rem .8rem; border-radius: 8px; background: rgba(0,0,0,.22); color: var(--text); }
+.doctor-title { font-weight: 700; font-size: .85rem; margin-bottom: .2rem; }
+.doctor ul, .checklist { margin: .2rem 0 0; padding-left: 1.2rem; }
+.doctor li, .checklist li { margin: .45rem 0; }
+.doctor code { background: var(--panel2); padding: .05rem .35rem; border-radius: 5px; color: #bff3ea; }
+.fix-btn { margin-left: .3rem; padding: .2rem .6rem; background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.fix-btn:hover { background: #22d8bc; }
+
 /* ---------- buttons ---------- */
 .btn {
   border: 1px solid var(--line); background: var(--panel2); color: var(--text);

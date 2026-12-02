@@ -59,6 +59,25 @@ Check what the pattern **does** (with `events`) instead of matching exact text, 
 3. Solve it in at least two different ways. Both should pass.
 4. Open the 🌊 Tidal panel and make sure the `tidal` field is correct.
 
+## Teaching the code doctor a new mistake
+
+The code doctor ([`js/doctor.js`](js/doctor.js)) is a list of small rules in `RULES`. If you see beginners making a mistake it doesn't catch yet, add a rule:
+
+```js
+function myRule(code, ctx) {
+  // ctx.error (if the code failed), ctx.sounds, ctx.functions, ctx.pattern
+  if (!/something wrong/.test(code)) return;          // nothing to say
+  return {
+    id: "my-rule",                                     // short unique id
+    line: 0,                                           // 0-based line to highlight, or -1
+    html: `Plain-words explanation, with <code>examples</code>.`,
+    fix: correctedCode,                                // the whole fixed code, or null
+  };
+}
+```
+
+Then add at least one case to [`tests/doctor.test.mjs`](tests/doctor.test.mjs) and run `node tests/doctor.test.mjs`. Rules for broken syntax (quotes, brackets) set `stop: true`, because they cause every other check to go wrong.
+
 ## Other ways to help
 
 - **Translations:** the lesson text is all in `js/lessons.js`. Copy it to a new language file and open an issue so we can add a language switch.
