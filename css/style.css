@@ -212,6 +212,20 @@ dfn:hover::after, dfn:focus::after {
 .out-dot.browser, .out-dot.connected { background: var(--good); }
 .out-dot.connecting { background: var(--accent2); }
 .out-dot.error, .out-dot.off { background: var(--danger); }
+/* master: meter, volume, audio settings */
+.master { display: flex; align-items: center; gap: .45rem; background: var(--panel); padding: .25rem .35rem .25rem .6rem; border-radius: 999px; }
+.meter { display: flex; flex-direction: column; gap: 3px; width: 72px; }
+.meter .bar { position: relative; height: 5px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+.meter .bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, var(--good) 0 72%, var(--accent2) 72% 90%, var(--danger) 90%); background-size: 72px 100%; border-radius: 3px; }
+.meter .bar b { position: absolute; top: 0; bottom: 0; width: 2px; left: 0; background: var(--text); opacity: .7; }
+.meter.clip .bar b { background: var(--danger); opacity: 1; }
+.meter.limiting { box-shadow: 0 0 0 2px rgba(245,177,76,.55); border-radius: 3px; }
+#masterVol { width: 84px; accent-color: var(--accent); }
+.row-inline { display: flex; gap: .5rem; align-items: center; }
+.row-inline select, .audio-pick select { flex: 1; min-width: 0; }
+#audioDialog select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: .45rem .5rem; font: inherit; font-weight: 400; }
+#audioDialog input[type=range] { accent-color: var(--accent); }
+#volOut { font-weight: 400; color: var(--muted); margin-left: .4rem; }
 .out-help { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; font-weight: 700; }
 .out-help:hover { color: var(--text); border-color: var(--accent); }
 .message .link-btn { color: #ffc1c1; }
@@ -230,6 +244,8 @@ dfn:hover::after, dfn:focus::after {
 .cmd { display: flex; align-items: center; justify-content: space-between; gap: .5rem; background: var(--code-bg); border-radius: 8px; padding: .45rem .5rem .45rem .8rem; margin: .4rem 0 0; color: #bff3ea; }
 .dirt-status { margin: .8rem 0 .2rem; padding: .55rem .8rem; border-radius: 8px; font-size: .92rem; background: var(--panel); }
 .dirt-status.connected { background: rgba(95,211,141,.14); color: #c9f5d9; }
+.dirt-status.unconfirmed { background: rgba(245,177,76,.14); color: #ffe2b5; }
+.out-dot.unconfirmed { background: var(--accent2); }
 .dirt-status.error { background: rgba(255,107,107,.12); color: #ffc1c1; }
 .dirt-notes { margin-top: 1rem; font-size: .9rem; color: var(--muted); }
 .dirt-notes summary { cursor: pointer; color: var(--text); }
@@ -351,5 +367,7 @@ dfn:hover::after, dfn:focus::after {
   .kbd-hint { display: none; }
   .brand span { display: none; }
   .out-label, .status .label { display: none; }
+  #masterVol { width: 60px; }
+  .meter { width: 48px; }
   .topbar { gap: .5rem; flex-wrap: wrap; }
 }

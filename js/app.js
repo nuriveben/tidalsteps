@@ -55,6 +55,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     onEvalError: (e) => { lastError = e; },
   }).then((r) => {
     repl = r;
+    window.AudioOut.init().catch((e) => console.warn("audio out", e));
     setStatus("ready", "Ready");
     return r;
   }).catch((e) => {
@@ -79,6 +80,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
       await ready;
       if (!repl) return;
       if (state.output === "superdirt" && !(await ensureDirt())) return;
+      window.AudioOut.attach(); // make sure the master fader / limiter / meter are in the chain
       const pat = await evalCode(code, true);
       evalFailed = !pat;
       if (!pat) { showProblem(lastError || new Error("unknown")); return; }
@@ -153,7 +155,9 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
   function friendly(err) {
     const m = String((err && err.message) || err);
     let x;
-    if (m === "superdirt-offline") return `I can't reach SuperDirt. Is SuperCollider running <code>SuperDirt.start</code>, and is <code>npx @strudel/osc</code> open in a Terminal? <button class="link-btn" data-open-dirt-help>Show me how</button> — or switch <b>Sound</b> back to <b>Browser</b>.`;
+    if (m === "superdirt-offline") return APP
+      ? `I can't reach SuperDirt. Is SuperCollider open and running <code>SuperDirt.start</code>? <button class="link-btn" data-open-dirt-help>Show me how</button> — or switch <b>Sound</b> back to <b>Browser</b>.`
+      : `I can't reach SuperDirt. Is SuperCollider running <code>SuperDirt.start</code>, and is <code>npx @strudel/osc</code> open in a Terminal? <button class="link-btn" data-open-dirt-help>Show me how</button> — or switch <b>Sound</b> back to <b>Browser</b>.`;
     if ((x = /sound (\S+) not found/i.exec(m))) return `There's no sound called <b>“${esc(x[1].replace(/:.*$/, ""))}”</b>. Check the spelling, or pick a name from the Sound library.`;
     if ((x = /(\w+) is not defined/.exec(m))) return `I don't know the word <b>“${esc(x[1])}”</b>. Check the spelling — capital and small letters matter.`;
     if ((x = /([\w.]+) is not a function/.exec(m))) return `<b>“${esc(x[1].split(".").pop())}”</b> can't be used like that. Check the spelling, and that there's a dot <code>.</code> in front of it.`;
@@ -799,8 +803,13 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     off: "Not connected",
     connecting: "Connecting…",
     connected: "✓ Connected — press Play and the sound comes from SuperDirt",
-    error: "✗ Can't reach the bridge on ws://localhost:8080 — check steps 2 and 3",
+    unconfirmed: "Sending to SuperDirt on port 57120, but it didn't say hello back. If you hear nothing, check step 2 (SuperDirt.start).",
+    error: APP ? "✗ Couldn't send to SuperDirt on port 57120" : "✗ Can't reach the bridge on ws://localhost:8080 — check steps 2 and 3",
   };
+  if (APP) {
+    document.querySelectorAll("#dirtHelp .web-only").forEach((el) => el.classList.add("hidden"));
+    document.querySelectorAll("#dirtHelp .app-only").forEach((el) => el.classList.remove("hidden"));
+  }
   function renderOutput() {
     document.querySelectorAll("[data-out]").forEach((b) => b.classList.toggle("active", b.dataset.out === state.output));
     const s = window.SuperDirt.status;
@@ -910,6 +919,85 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
     isPlaying: () => state.playing,
     cycle: () => (repl && state.playing ? repl.scheduler.now() : 0),
   });
+
+  /* ---------------- audio out: meter, master volume, outputs, limiter ---------------- */
+  const AO = window.AudioOut;
+  const audioDialog = $("audioDialog");
+  const fmtDb = (db) => (db <= -40 ? "−∞ dB" : `${db > 0 ? "+" : db < 0 ? "−" : ""}${Math.abs(db).toFixed(1).replace(/\.0$/, "")} dB`);
+
+  function renderVolume() {
+    const db = AO.settings.volumeDb;
+    $("masterVol").value = db;
+    $("masterVol2").value = db;
+    $("volOut").textContent = fmtDb(db);
+    $("masterVol").title = "Master volume: " + fmtDb(db);
+  }
+  // Below -40 on the slider means "off".
+  const volFromSlider = (v) => (Number(v) <= -40 ? -60 : Number(v));
+  $("masterVol").addEventListener("input", (e) => { AO.setVolumeDb(volFromSlider(e.target.value)); renderVolume(); });
+  $("masterVol2").addEventListener("input", (e) => { AO.setVolumeDb(volFromSlider(e.target.value)); renderVolume(); });
+  $("masterVol").addEventListener("dblclick", () => { AO.setVolumeDb(0); renderVolume(); }); // double-click: back to 0 dB
+
+  function renderOutputs() {
+    const s = AO.settings;
+    $("audioPick").classList.toggle("hidden", !AO.canPick);
+    $("noPickNote").classList.toggle("hidden", AO.canPick);
+    const opts = (sel, current, defLabel) => {
+      const list = AO.outputs;
+      let html = `<option value="">${esc(defLabel)}</option>` + list.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("");
+      if (current && !list.some((o) => o.id === current)) html += `<option value="${esc(current)}">${esc(sel === "main" ? s.mainLabel : s.cueLabel)} (not plugged in)</option>`;
+      return html;
+    };
+    $("mainOut").innerHTML = opts("main", s.main, "Mac default output");
+    $("mainOut").value = s.main;
+    $("cueOut").innerHTML = opts("cue", s.cue, "Mac default output");
+    $("cueOut").value = s.cue;
+    $("limiterOn").checked = s.limiter;
+    $("multiNote").classList.toggle("hidden", !AO.multichannel);
+  }
+
+  $("audioBtn").onclick = async () => {
+    await ready;
+    await AO.listOutputs().catch(() => {});
+    renderOutputs();
+    renderVolume();
+    audioDialog.showModal();
+  };
+  $("audioCloseBtn").onclick = () => audioDialog.close();
+  $("mainOut").onchange = async (e) => {
+    try { await AO.setMain(e.target.value); toast("Main output: " + (e.target.selectedOptions[0] || {}).textContent); }
+    catch (err) { showError(new Error("Couldn't switch to that output: " + err.message)); }
+    renderOutputs();
+  };
+  $("cueOut").onchange = (e) => AO.setCue(e.target.value);
+  $("cueTestBtn").onclick = () => AO.testCue().catch((err) => showError(new Error("Couldn't play on the cue output: " + err.message)));
+  $("limiterOn").onchange = (e) => AO.setLimiter(e.target.checked);
+
+  AO.on((what) => {
+    if (what && what.lost) showInfo(`🔌 <b>${esc(what.lost)}</b> was unplugged, so the sound moved to the Mac's default output. Plug it back in and it switches back.`);
+    if (what && what.back) toast(`${what.back} is back: playing there again`);
+    if (audioDialog.open && (what === "devices" || what === "route" || (what && what.kind))) renderOutputs();
+  });
+
+  // Meter: about 60 updates a second. -48 dB is empty, 0 dB is full.
+  const pct = (db) => Math.max(0, Math.min(100, ((db + 48) / 48) * 100));
+  function drawMeter() {
+    if (repl && !document.hidden) {
+      const { ch, limiting } = AO.levels();
+      ch.forEach((c, i) => {
+        $(i ? "meterR" : "meterL").style.width = pct(c.db) + "%";
+        $(i ? "holdR" : "holdL").style.left = `calc(${pct(c.hold)}% - 2px)`;
+      });
+      $("meter").classList.toggle("clip", ch.some((c) => c.clip));
+      $("meter").classList.toggle("limiting", limiting < -1);
+      if (audioDialog.open) $("limitInfo").textContent = AO.settings.limiter && !AO.multichannel
+        ? (limiting < -0.5 ? `Limiting now: turning peaks down by ${(-limiting).toFixed(1)} dB.` : "Not limiting right now.")
+        : "";
+    }
+    requestAnimationFrame(drawMeter);
+  }
+  requestAnimationFrame(drawMeter);
+  renderVolume();
 
   /* ---------------- projects (Mac app only) ---------------- */
   // Each project is a folder in ~/Documents/TidalSteps: main.strudel, history/, sounds/.

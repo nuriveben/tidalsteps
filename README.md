@@ -69,11 +69,14 @@ The same app also runs as a Mac app that works fully offline. In the app, Free p
 
 Drop audio files or a whole folder on the Sound library to add sounds to the project: each sub-folder becomes one sound, like Tidal's Dirt-Samples. Before anything is copied you can rename each sound (that's the name you type in your code), and later rename it with ✎; TidalSteps can change the name in your code too. Lesson progress and settings stay in the app's own storage (`~/Library/Application Support/TidalSteps`).
 
+- **Audio:** the top bar has a left/right level meter, a master fader (double-click for 0 dB) and ⚙ audio settings. There you choose the main output (what the audience hears) and the cue output (your headphones; ▶ Test checks it), and turn the safety limiter on or off. If the interface is unplugged during a set, sound moves to the Mac's default output, and goes back when it's plugged in again. These work on the website too, in Chrome and Edge.
+- **SuperDirt without a bridge:** in the app, **Sound → SuperDirt** sends OSC straight to SuperDirt on port 57120. Just run `SuperDirt.start;` in SuperCollider; you don't need `npx @strudel/osc`.
+
 ```bash
 cd desktop && npm install && npm start
 ```
 
-`npm run selftest` starts the app in a throwaway folder with every internet request blocked. It plays every demo sound, imports a sound folder into a project, checks autosave and History, and prints the result.
+`npm run selftest` starts the app in a throwaway folder with every internet request blocked. It plays every demo sound, imports and renames project sounds, checks autosave and History, sends a pattern to a fake SuperDirt, measures the fader and limiter, switches outputs, and prints the result.
 
 ### Publish it for free
 
@@ -89,7 +92,8 @@ index.html        page structure
 css/style.css     all styling
 js/lessons.js     the course: lessons, glossary, sound library  ← edit this to add lessons
 js/tidal.js       Strudel → TidalCycles translator
-js/superdirt.js   optional output to SuperDirt via the @strudel/osc bridge
+js/superdirt.js   optional output to SuperDirt via the @strudel/osc bridge (or the app's own)
+js/audio.js       output devices, master fader, safety limiter, level meter
 js/mysounds.js    learners' own samples, saved in the browser (IndexedDB)
 js/doctor.js      code doctor: finds common mistakes and suggests fixes
 js/wheel.js       Loop Wheel: reads and writes loop code as rings and slices

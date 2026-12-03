@@ -188,7 +188,7 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
     <p class="lede">The plan for turning the in-browser course into a Mac app you can play a gig with: it works offline, keeps your projects as real files, talks to your audio interface, exports WAV and MP3, lets you cue the next loop on headphones before the room hears it, and adds a Loop Wheel as a friendly view of your code. Every loop is code.</p>
     <dl class="meta">
       <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
-      <div><dt>Stage</dt><dd>Phase 1 · 6 of 10 tasks done</dd></div>
+      <div><dt>Stage</dt><dd>Phase 1 · 8 of 10 tasks done</dd></div>
       <div><dt>1.0 target</dt><dd id="totalWeeks">~20 weeks</dd></div>
       <div><dt>Platform</dt><dd>macOS (Apple silicon + Intel)</dd></div>
     </dl>
@@ -373,8 +373,8 @@ const PHASES = [
       { t: "Projects as folders in ~/Documents/TidalSteps, with code as plain .strudel text files", done: true },
       { t: "Autosave as you type, plus a copy in History on every Play that you can load back (⌘Z undoes it)", done: true },
       "Your browser progress, code and uploaded sounds move over on first launch",
-      "Pick a main output (speakers) and a cue output (headphones); master limiter, master fader and level meters",
-      "Built-in bridge to your own SuperDirt (no more npx @strudel/osc in a terminal)",
+      { t: "Pick a main output (speakers) and a cue output (headphones); safety limiter, master fader and level meter. If the interface is unplugged, sound moves to the Mac's output and comes back when it's plugged in again", done: true },
+      { t: "Built-in bridge to your own SuperDirt (no more npx @strudel/osc in a terminal)", done: true },
     ],
     done: "a signed test build plays a lesson and a free-play tune with Wi-Fi off." },
   { name: "Loop Wheel", weeks: 4, status: "planned",

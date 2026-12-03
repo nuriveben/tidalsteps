@@ -29,6 +29,14 @@
       <button class="mode" data-out="superdirt">SuperDirt</button>
       <button class="out-help" id="dirtHelpBtn" title="How to play through SuperDirt" aria-label="SuperDirt setup help">?</button>
     </div>
+    <div class="master" role="group" aria-label="Master output">
+      <div class="meter" id="meter" title="Output level (left / right)">
+        <span class="bar"><i id="meterL"></i><b id="holdL"></b></span>
+        <span class="bar"><i id="meterR"></i><b id="holdR"></b></span>
+      </div>
+      <input type="range" id="masterVol" min="-40" max="6" step="0.5" value="0" aria-label="Master volume" title="Master volume" />
+      <button class="out-help" id="audioBtn" title="Audio settings: outputs, volume, limiter" aria-label="Audio settings">⚙</button>
+    </div>
     <div class="status" id="engineStatus"><span class="dot"></span><span class="label">Loading sounds…</span></div>
   </header>
 
@@ -191,13 +199,14 @@
         <b>Start SuperDirt.</b> Open SuperCollider, type this, put your cursor on it and press <b>Ctrl/⌘ + Enter</b>:
         <pre class="cmd"><code>SuperDirt.start;</code><button class="btn ghost small" data-copy="SuperDirt.start;">Copy</button></pre>
       </li>
-      <li>
+      <li class="web-only">
         <b>Start the bridge.</b> Browsers can't talk to SuperDirt directly, so a tiny helper passes the messages on.
         Install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, open Terminal, run this and leave the window open:
         <pre class="cmd"><code>npx @strudel/osc</code><button class="btn ghost small" data-copy="npx @strudel/osc">Copy</button></pre>
       </li>
       <li><b>Connect</b>, then press ▶ Play.</li>
     </ol>
+    <p class="sub app-only hidden">The TidalSteps app talks to SuperDirt itself (OSC to port 57120 on this Mac), so there's no bridge to start.</p>
     <div class="dirt-status off" id="dirtStatus">Not connected</div>
     <div class="row-btns">
       <button class="btn play" id="dirtConnectBtn">Connect</button>
@@ -212,6 +221,26 @@
         <li>Use Chrome, Edge or Firefox. Safari may block websites from connecting to your own computer.</li>
       </ul>
     </details>
+  </dialog>
+
+  <dialog class="dirt-dialog" id="audioDialog">
+    <h2>🎚 Audio</h2>
+    <div class="audio-pick" id="audioPick">
+      <label class="field"><span>Main output: what the audience hears</span>
+        <select id="mainOut"></select></label>
+      <label class="field"><span>Cue output: your headphones</span>
+        <span class="row-inline"><select id="cueOut"></select><button class="btn ghost small" id="cueTestBtn">▶ Test</button></span></label>
+      <p class="sub">In a later update you'll be able to play the next loop on the cue output, so you can listen before the audience hears it. For now, ▶ Test checks your headphones.</p>
+      <p class="sub hidden" id="multiNote">This output has more than 2 channels. The safety limiter is off for it, so outputs 3 and up keep working.</p>
+    </div>
+    <p class="sub hidden" id="noPickNote">This browser can't choose an output device, so sound goes to your computer's default output. Chrome, Edge and the TidalSteps app can.</p>
+    <label class="field"><span>Master volume <output id="volOut">0 dB</output></span>
+      <input type="range" id="masterVol2" min="-40" max="6" step="0.5" value="0" /></label>
+    <label class="check"><input type="checkbox" id="limiterOn" /> Safety limiter: stops sudden loud peaks above 0 dB</label>
+    <p class="sub" id="limitInfo"></p>
+    <div class="row-btns">
+      <button class="btn ghost" id="audioCloseBtn">Close</button>
+    </div>
   </dialog>
 
   <dialog class="dirt-dialog" id="uploadDialog">
@@ -273,6 +302,7 @@
   <script src="js/lessons.js"></script>
   <script src="js/tidal.js"></script>
   <script src="js/superdirt.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/mysounds.js"></script>
   <script src="js/doctor.js"></script>
   <script src="js/wheel.js"></script>

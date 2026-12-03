@@ -20,18 +20,38 @@
     piano: "superpiano", white: "supernoise", pink: "supernoise", brown: "supernoise",
   };
 
+  // In the Mac app, the app sends OSC to SuperDirt itself (desktop/dirt.js): no bridge to start.
+  const APP = window.tidalstepsApp && window.tidalstepsApp.dirt;
+  let appOpen = false;
+
   let socket = null;     // open WebSocket, or null
   let connecting = null; // Promise while connecting
   let collator = null;
   const listeners = new Set();
-  let status = "off"; // off | connecting | connected | error
+  // off | connecting | connected | unconfirmed (app: sending, but SuperDirt didn't say hello) | error
+  let status = "off";
 
   function setStatus(s) {
     status = s;
     listeners.forEach((fn) => fn(s));
   }
 
+  const isOpen = () => (APP ? appOpen : !!socket && socket.readyState === WebSocket.OPEN);
+  function sendMsg(obj) {
+    if (APP) APP.send(obj);
+    else socket.send(JSON.stringify(obj));
+  }
+
   function connect() {
+    if (APP) {
+      if (connecting) return connecting;
+      setStatus("connecting");
+      connecting = APP.connect()
+        .then((r) => { appOpen = true; setStatus(r.confirmed ? "connected" : "unconfirmed"); return r; })
+        .catch((e) => { appOpen = false; setStatus("error"); throw e; })
+        .finally(() => { connecting = null; });
+      return connecting;
+    }
     if (socket && socket.readyState === WebSocket.OPEN) return Promise.resolve(socket);
     if (connecting) return connecting;
     setStatus("connecting");
@@ -59,6 +79,7 @@
   }
 
   function disconnect() {
+    appOpen = false;
     if (socket) { const s = socket; socket = null; s.close(); }
     setStatus("off");
   }
@@ -102,25 +123,26 @@
 
   // Called by Strudel's scheduler for every sound (see Pattern.onTrigger).
   async function trigger(hap, currentTime, cps = 1, targetTime) {
-    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    if (!isOpen()) return;
     const controls = controlsFromHap(hap, cps);
     if (!controls) return;
     collator ||= new window.ClockCollator({});
     const timestamp = collator.calculateTimestamp(currentTime, targetTime) * 1000;
-    socket.send(JSON.stringify({ address: "/dirt/play", args: Object.entries(controls).flat(), timestamp }));
+    sendMsg({ address: "/dirt/play", args: Object.entries(controls).flat(), timestamp });
   }
 
   // Play one sound right now (used by the Sound library preview).
   function playNow(value) {
-    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    if (!isOpen()) return false;
     const c = { ...value, cps: 0.5, cycle: 0, delta: 1 };
     if (c.note !== undefined) { c.midinote = window.isNote(c.note) ? window.noteToMidi(c.note, 3) : c.note; delete c.note; }
     if (c.s && SYNTHS[c.s]) c.s = SYNTHS[c.s];
-    socket.send(JSON.stringify({ address: "/dirt/play", args: Object.entries(c).flat() }));
+    sendMsg({ address: "/dirt/play", args: Object.entries(c).flat() });
     return true;
   }
 
   window.SuperDirt = {
+    inApp: !!APP,
     playNow,
     connect,
     disconnect,

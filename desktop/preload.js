@@ -23,6 +23,11 @@ contextBridge.exposeInMainWorld("tidalstepsApp", {
     pickPaths: call("pickPaths"),
     reveal: call("reveal"),
   },
+  // SuperDirt: the app sends OSC itself (no `npx @strudel/osc`).
+  dirt: {
+    connect: () => ipcRenderer.invoke("dirt:connect"),
+    send: (data) => ipcRenderer.send("dirt:send", data),
+  },
   // Files dropped on the window: find where they are on disk.
   pathForFile: (file) => webUtils.getPathForFile(file),
 });

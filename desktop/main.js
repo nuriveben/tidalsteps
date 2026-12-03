@@ -17,6 +17,7 @@ const os = require("node:os");
 const fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
 const { makeProjects } = require("./projects");
+const { makeDirt } = require("./dirt");
 
 const ROOT = path.resolve(__dirname, "..");
 // Only these parts of the project are served to the page.
@@ -30,11 +31,14 @@ app.setName("TidalSteps");
 
 // The self-test never touches your real projects or settings.
 if (SELFTEST) {
+  process.env.TIDALSTEPS_DIRT_PORT ||= "57199"; // a fake SuperDirt, never the real one on 57120
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tidalsteps-selftest-"));
   app.setPath("documents", path.join(tmp, "Documents"));
   app.setPath("userData", path.join(tmp, "userData"));
 }
 const projects = makeProjects(app);
+// The self-test talks to a fake SuperDirt on another port, so it never plays through a real one.
+const dirt = makeDirt({ port: Number(process.env.TIDALSTEPS_DIRT_PORT) || 57120 });
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } },
@@ -176,6 +180,8 @@ function runSelfTest(win) {
         const history = await P.history(first);
         return { project: first, suggested, cleanedNote, useHint, afterAdd, afterRename, codeAfterRename, historyCount: history.length, newestHistoryLine: history[0] && history[0].preview, messages: [msg1, msg2].map((m) => m.slice(0, 160)), saved: $("projectSaved").textContent };
       })()`);
+      out({ superdirt: await testSuperDirt(win), audio: await testAudioOut(win) });
+
       if (process.env.TIDALSTEPS_SHOT) {
         // the "name your sounds" dialog, with one name that needs cleaning and one clash with a built-in sound
         await win.webContents.executeJavaScript(`(async () => {
@@ -189,6 +195,15 @@ function runSelfTest(win) {
         await new Promise((r) => setTimeout(r, 400));
         fs.writeFileSync(process.env.TIDALSTEPS_SHOT, (await win.webContents.capturePage()).toPNG());
         await win.webContents.executeJavaScript(`document.getElementById("soundNameDialog").close()`);
+        // the audio dialog, while something plays, so the meter moves
+        await win.webContents.executeJavaScript(`(async () => {
+          document.getElementById("playBtn").click();
+          await new Promise((r) => setTimeout(r, 800));
+          document.getElementById("audioBtn").click();
+          await new Promise((r) => setTimeout(r, 800));
+        })()`);
+        fs.writeFileSync(process.env.TIDALSTEPS_SHOT.replace(/\.png$/, "-audio.png"), (await win.webContents.capturePage()).toPNG());
+        await win.webContents.executeJavaScript(`document.getElementById("audioDialog").close(); document.getElementById("stopBtn").click();`);
         await new Promise((r) => setTimeout(r, 600));
         fs.writeFileSync(process.env.TIDALSTEPS_SHOT.replace(/\.png$/, "-2.png"), (await win.webContents.capturePage()).toPNG());
       }
@@ -233,8 +248,109 @@ function registerProjectIpc() {
   h("reveal", (name) => shell.openPath(projects.dirOf(name)));
 }
 
+/* ---------------- SuperDirt: OSC straight from the app, no `npx @strudel/osc` needed ---------------- */
+function registerDirtIpc() {
+  ipcMain.handle("dirt:connect", () => dirt.connect());
+  // fire-and-forget: one message per note, so no reply
+  ipcMain.on("dirt:send", (_e, data) => dirt.send(data));
+}
+
+/* ---------------- self-test helpers ---------------- */
+// Read one OSC packet (a message or a one-message bundle).
+function decodeOsc(buf) {
+  const str = (o) => { const e = buf.indexOf(0, o); return [buf.toString("utf8", o, e), o + Math.ceil((e - o + 1) / 4) * 4]; };
+  let o = 0, time = null;
+  if (buf.toString("utf8", 0, 7) === "#bundle") {
+    const secs = buf.readUInt32BE(8) + buf.readUInt32BE(12) / 2 ** 32;
+    time = (secs - 2208988800) * 1000;
+    o = 20;
+    buf = buf.subarray(o, o + buf.readInt32BE(16));
+    o = 0;
+  }
+  let address, types;
+  [address, o] = str(o);
+  [types, o] = str(o);
+  const args = [];
+  for (const t of types.slice(1)) {
+    if (t === "i") { args.push(buf.readInt32BE(o)); o += 4; }
+    else if (t === "f") { args.push(+buf.readFloatBE(o).toFixed(4)); o += 4; }
+    else if (t === "s") { let s; [s, o] = str(o); args.push(s); }
+  }
+  return { address, types, args, time };
+}
+
+// A fake SuperDirt on the test port: answers the hello and records what arrives.
+async function testSuperDirt(win) {
+  const dgram = require("node:dgram");
+  const server = dgram.createSocket("udp4");
+  const got = [];
+  server.on("message", (buf, rinfo) => {
+    const m = decodeOsc(buf);
+    got.push({ ...m, at: Date.now() });
+    if (m.address === "/dirt/handshake") server.send(Buffer.from("/dirt/handshake/reply\0\0\0,\0\0\0"), rinfo.port, rinfo.address);
+  });
+  await new Promise((r) => server.bind(Number(process.env.TIDALSTEPS_DIRT_PORT), "127.0.0.1", r));
+  const page = await win.webContents.executeJavaScript(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    document.querySelector('[data-out="superdirt"]').click();
+    await wait(1200);
+    const status = window.SuperDirt.status;
+    const ed = document.getElementById("code");
+    ed.value = 'setcpm(120/4)\\n$: s("bd*4, ~ cp").room(0.2)\\n$: note("c3 e3").s("sawtooth")';
+    ed.dispatchEvent(new Event("input"));
+    document.getElementById("playBtn").click();
+    await wait(2100);
+    document.getElementById("stopBtn").click();
+    const help = [...document.querySelectorAll("#dirtHelp .steps > li")].filter((li) => !li.classList.contains("hidden")).length;
+    document.querySelector('[data-out="browser"]').click();
+    await wait(200);
+    return { status, visibleHelpSteps: help, message: document.getElementById("message").textContent.trim().slice(0, 120) };
+  })()`);
+  server.close();
+  const plays = got.filter((m) => m.address === "/dirt/play");
+  const sample = plays.find((m) => m.args.includes("bd"));
+  const synth = plays.find((m) => m.args.includes("supersaw"));
+  const lead = plays.filter((m) => m.time).map((m) => m.time - m.at);
+  return {
+    page,
+    handshake: got.some((m) => m.address === "/dirt/handshake"),
+    plays: plays.length,
+    bdMessage: sample && { types: sample.types, args: sample.args },
+    sawtoothBecomes: synth ? "supersaw" : null,
+    timedBundles: lead.length,
+    msAheadMinMax: lead.length ? [Math.round(Math.min(...lead)), Math.round(Math.max(...lead))] : null,
+  };
+}
+
+// Outputs, fader, limiter and meter, measured inside the page.
+async function testAudioOut(win) {
+  return win.webContents.executeJavaScript(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const A = window.AudioOut;
+    const outs = await A.listOutputs();
+    const ed = document.getElementById("code");
+    ed.value = 'setcpm(120/4)\\n$: s("bd*4, hh*8, ~ sd").gain(1.4)\\n$: note("c2 c3").s("sawtooth")';
+    ed.dispatchEvent(new Event("input"));
+    document.getElementById("playBtn").click();
+    const peak = async (ms) => { let m = -Infinity, red = 0; for (let t = 0; t < ms; t += 100) { await wait(100); const l = A.levels(); m = Math.max(m, ...l.ch.map((c) => c.db)); red = Math.min(red, l.limiting); } return [+m.toFixed(1), +red.toFixed(1)]; };
+    await wait(300);
+    const [loud, reduction] = await peak(1500);
+    A.setVolumeDb(-24);
+    await wait(300);
+    const [quiet] = await peak(1200);
+    A.setVolumeDb(0);
+    // switch the main output to another device and back
+    const other = outs.find((o) => !/default/i.test(o.label));
+    let switched = null;
+    if (other && A.canPick) { await A.setMain(other.id); switched = A.currentSink === other.id; await A.setMain(""); }
+    document.getElementById("stopBtn").click();
+    return { canPick: A.canPick, outputs: outs.map((o) => o.label), loudPeakDb: loud, limiterReductionDb: reduction, peakAtMinus24Db: quiet, switchedOutput: switched, backToDefault: A.currentSink === "" };
+  })()`);
+}
+
 app.whenReady().then(() => {
   registerProjectIpc();
+  registerDirtIpc();
   protocol.handle(SCHEME, (req) => {
     const u = new URL(req.url);
     // Project sounds: tidalsteps://project/<project>/sounds/<sound>/<file>
@@ -266,3 +382,4 @@ app.whenReady().then(() => {
 });
 
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => dirt.close());
