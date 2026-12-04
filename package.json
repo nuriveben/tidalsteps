@@ -1,0 +1,17 @@
+{
+  "name": "tidalsteps",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Learn to make music with code, one small step at a time",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node tests/doctor.test.mjs && node tests/wheel.test.mjs"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}

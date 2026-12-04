@@ -23,7 +23,7 @@
  *   ctx.strings()         every "quoted" piece of text in the code
  */
 
-window.GLOSSARY = {
+export const GLOSSARY = {
   cycle: "One loop of your music. Everything you write is squeezed into one cycle, and the cycle repeats forever. By default one cycle lasts about 2 seconds.",
   pattern: "A recipe for when sounds should happen. Tidal reads your pattern and keeps playing it, cycle after cycle.",
   sample: "A short recorded sound, like a drum hit or a voice. Tidal comes with hundreds of them.",
@@ -41,7 +41,7 @@ window.GLOSSARY = {
   cpm: "Cycles per minute — how fast the music goes. More cycles per minute means faster music.",
 };
 
-window.LESSONS = [
+export const LESSONS = [
   /* ------------------------------------------------------------------ */
   {
     id: "first-sound",
@@ -655,7 +655,7 @@ d5 $ jux rev $ every 4 rev $ n (scale "minor" "0 [2 4] <6 7> 4")
 ];
 
 /* Sounds shown in the Sound library: the bundled demo pack (js/demopack.js) and the built-in synths. */
-window.SOUNDS = [
+export const SOUNDS = [
   { group: "Drums", items: ["bd", "sd", "hh", "oh", "cp", "rim", "tom", "cr", "rd", "sh"] },
   { group: "Instruments", items: ["piano", "arpy", "bass"] },
   { group: "Synths (use with note)", items: ["sine", "triangle", "square", "sawtooth", "white", "pink"] },

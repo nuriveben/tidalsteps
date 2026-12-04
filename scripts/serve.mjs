@@ -1,5 +1,6 @@
 // Tiny static file server for local development: `node scripts/serve.mjs` then open http://localhost:5173
-// (Any static server works — TidalSteps has no build step.)
+// The browser runs the ES modules in js/ as they are, so no build is needed for this.
+// With npm, `npm run dev` (Vite) does the same with live reload.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";

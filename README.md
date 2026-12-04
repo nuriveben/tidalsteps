@@ -46,13 +46,16 @@ Browser synths are swapped for the closest SuperDirt synths (`sawtooth` → `sup
 
 ## Run it
 
-There's no build step. It's plain HTML, CSS and JavaScript.
+It's plain HTML, CSS and JavaScript (ES modules). [Vite](https://vite.dev) runs it while you work and builds it for hosting and for the Mac app:
 
 ```bash
-node scripts/serve.mjs
+npm install
+npm run dev      # http://localhost:5173, reloads as you edit
+npm run build    # dist/: the finished site, also what the Mac app loads
+npm test         # code doctor and Loop Wheel tests
 ```
 
-Then open http://localhost:5173. Any static file server works, for example `npx serve` or `python3 -m http.server`.
+You can also skip npm: browsers run the modules as they are, so `node scripts/serve.mjs` (or any static file server) and http://localhost:5173 work too.
 
 No internet connection is needed. Strudel is stored in `vendor/`, and the sounds come from the small demo pack in `samples/demo/` plus the sounds you upload.
 
@@ -71,12 +74,14 @@ Drop audio files or a whole folder on the Sound library to add sounds to the pro
 
 - **Audio:** the top bar has a left/right level meter, a master fader (double-click for 0 dB) and ⚙ audio settings. There you choose the main output (what the audience hears) and the cue output (your headphones; ▶ Test checks it), and turn the safety limiter on or off. If the interface is unplugged during a set, sound moves to the Mac's default output, and goes back when it's plugged in again. These work on the website too, in Chrome and Edge.
 - **SuperDirt without a bridge:** in the app, **Sound → SuperDirt** sends OSC straight to SuperDirt on port 57120. Just run `SuperDirt.start;` in SuperCollider; you don't need `npx @strudel/osc`.
+- **Coming from the website:** on the website, click **💾 Back up** under the lesson list. It saves one file with your finished steps, your code and your own sounds. In the app, choose that file (the app offers this on first launch, and **📂 Restore** is always under the lesson list). Your Free play code and sounds become a project called "From the browser". The same file also moves everything between two browsers or two Macs.
 
 ```bash
-cd desktop && npm install && npm start
+npm install                            # once, in the project folder (for Vite)
+cd desktop && npm install && npm start # builds the page into dist/, then opens the app
 ```
 
-`npm run selftest` starts the app in a throwaway folder with every internet request blocked. It plays every demo sound, imports and renames project sounds, checks autosave and History, sends a pattern to a fake SuperDirt, measures the fader and limiter, switches outputs, and prints the result.
+`npm run selftest` builds the page and starts the app in a throwaway folder with every internet request blocked. It plays every demo sound, imports and renames project sounds, checks autosave and History, sends a pattern to a fake SuperDirt, measures the fader and limiter, switches outputs, restores a backup and moves old sounds into a project, and prints the result.
 
 ### Publish it for free
 
@@ -84,6 +89,8 @@ Because it's a static site, you can host it anywhere for free:
 
 - **GitHub Pages:** push the folder to a GitHub repo, then go to *Settings → Pages → Deploy from branch*
 - **Netlify / Cloudflare Pages / Codeberg Pages:** drag and drop the folder, or connect the repo
+
+The folder works as it is. For a smaller, faster site, run `npm run build` and publish `dist/` instead.
 
 ## Project layout
 
@@ -95,17 +102,19 @@ js/tidal.js       Strudel → TidalCycles translator
 js/superdirt.js   optional output to SuperDirt via the @strudel/osc bridge (or the app's own)
 js/audio.js       output devices, master fader, safety limiter, level meter
 js/mysounds.js    learners' own samples, saved in the browser (IndexedDB)
+js/backup.js      💾 Back up / 📂 Restore: progress, code and sounds in one file
 js/doctor.js      code doctor: finds common mistakes and suggests fixes
 js/wheel.js       Loop Wheel: reads and writes loop code as rings and slices
-tests/            run with: node tests/doctor.test.mjs && node tests/wheel.test.mjs
+tests/            run with: npm test
 docs/             roadmap for the Mac app (roadmap.html) and Phase 0 results (phase0.md)
 spikes/           Phase 0 experiments (offline render, Electron audio tests)
 js/demopack.js    names of the bundled demo sounds
-js/app.js         editor, audio engine, visualiser, progress, checks
+js/app.js         editor, audio engine, visualiser, progress, checks (the entry module)
 samples/demo/     the demo pack: public-domain and CC0 sounds, with their licences
 vendor/           Strudel 1.3.0, stored locally so nothing loads from the internet
 desktop/          the Mac app (Electron)
-scripts/serve.mjs tiny local web server
+scripts/serve.mjs tiny local web server (if you don't want npm)
+vite.config.js    the build: bundles js/ and css/, copies vendor/ and samples/ into dist/
 ```
 
 ## Contributing

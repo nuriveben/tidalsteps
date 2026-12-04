@@ -206,6 +206,37 @@ function makeProjects(app) {
     return { added, sounds: await sounds(name) };
   }
 
+  // Sounds that arrive as bytes rather than files on disk: from a backup file, or the browser
+  // storage of an earlier version. groups: [{ sound, files: [{ fileName, type, data: Uint8Array }] }]
+  const EXT_FOR_TYPE = { "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav", "audio/mpeg": ".mp3", "audio/mp3": ".mp3", "audio/ogg": ".ogg", "audio/flac": ".flac", "audio/x-flac": ".flac", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/aiff": ".aif", "audio/x-aiff": ".aif", "audio/webm": ".webm", "audio/opus": ".opus" };
+  const MAX_BYTES = 15 * 1024 * 1024;
+  async function importData(name, groups) {
+    const target = path.join(dirOf(name), "sounds");
+    await fs.mkdir(target, { recursive: true });
+    const added = [];
+    for (const g of Array.isArray(groups) ? groups : []) {
+      const sound = cleanSoundName(g && g.sound);
+      const files = (g && Array.isArray(g.files) ? g.files : []).filter((f) => f && f.data instanceof Uint8Array && f.data.length && f.data.length <= MAX_BYTES);
+      if (!sound || !files.length) continue;
+      const dir = path.join(target, sound);
+      await fs.mkdir(dir, { recursive: true });
+      let i = (await fs.readdir(dir)).filter((f) => AUDIO.test(f)).length;
+      let n = 0;
+      for (const f of files) {
+        let base = path.basename(String(f.fileName || "sound")).replace(/[^\w.-]+/g, "_").slice(0, 80) || "sound";
+        if (!AUDIO.test(base)) {
+          const ext = EXT_FOR_TYPE[String(f.type || "").split(";")[0].toLowerCase()];
+          if (!ext) continue; // not a sound we know how to name
+          base += ext;
+        }
+        await fs.writeFile(path.join(dir, `${String(i).padStart(3, "0")}_${base}`), f.data, { flag: "wx" });
+        i++; n++;
+      }
+      if (n) added.push({ sound, files: n });
+    }
+    return { added, sounds: await sounds(name) };
+  }
+
   // Both steps at once, keeping the suggested names (used by the self-test).
   async function importSounds(name, paths) {
     return importGroups(name, await scanSounds(paths));
@@ -245,7 +276,7 @@ function makeProjects(app) {
     return file.startsWith(base + path.sep) && AUDIO.test(file) ? file : null;
   }
 
-  return { ROOT, list, create, open, save, snapshot, history, readHistory, scanSounds, importGroups, importSounds, renameSound, removeSound, soundFile, dirOf };
+  return { ROOT, list, create, open, save, snapshot, history, readHistory, scanSounds, importGroups, importData, importSounds, renameSound, removeSound, soundFile, dirOf };
 }
 
 module.exports = { makeProjects, cleanSoundName, cleanProjectName };

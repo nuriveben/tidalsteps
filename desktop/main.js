@@ -1,8 +1,8 @@
 /*
  * TidalSteps Mac app (Phase 1 shell).
  *
- * The page is the same web app as the website (index.html, css/, js/), served
- * from disk through a private tidalsteps:// address, so it never needs the
+ * The page is the same web app as the website, built by Vite into dist/ (`npm run build`
+ * in the project folder; `npm start` here does that first), served from disk through a private tidalsteps:// address, so it never needs the
  * internet: Strudel lives in vendor/ and the sounds in samples/demo/.
  * The page's own storage (progress, code, uploaded sounds) is kept by Electron
  * in ~/Library/Application Support/TidalSteps.
@@ -20,8 +20,9 @@ const { makeProjects } = require("./projects");
 const { makeDirt } = require("./dirt");
 
 const ROOT = path.resolve(__dirname, "..");
-// Only these parts of the project are served to the page.
-const SERVED = ["index.html", "css", "js", "vendor", "samples"];
+// The page comes from the Vite build. Only these parts of it are served.
+const WEB = path.join(ROOT, "dist");
+const SERVED = ["index.html", "assets", "vendor", "samples"];
 const SCHEME = "tidalsteps";
 const START_URL = `${SCHEME}://app/index.html`;
 const OFFLINE = process.env.TIDALSTEPS_OFFLINE === "1";
@@ -51,9 +52,9 @@ const blocked = [];
 function resolveFile(url) {
   const { pathname } = new URL(url);
   const rel = decodeURIComponent(pathname).replace(/^\/+/, "") || "index.html";
-  const file = path.normalize(path.join(ROOT, rel));
-  const top = path.relative(ROOT, file).split(path.sep)[0];
-  if (!file.startsWith(ROOT + path.sep) || !SERVED.includes(top)) return null;
+  const file = path.normalize(path.join(WEB, rel));
+  const top = path.relative(WEB, file).split(path.sep)[0];
+  if (!file.startsWith(WEB + path.sep) || !SERVED.includes(top)) return null;
   return file;
 }
 
@@ -180,7 +181,10 @@ function runSelfTest(win) {
         const history = await P.history(first);
         return { project: first, suggested, cleanedNote, useHint, afterAdd, afterRename, codeAfterRename, historyCount: history.length, newestHistoryLine: history[0] && history[0].preview, messages: [msg1, msg2].map((m) => m.slice(0, 160)), saved: $("projectSaved").textContent };
       })()`);
+      // read it now: the SuperDirt and audio tests below play other code in the same project
+      const onDisk = fs.readFileSync(path.join(projects.ROOT, proj.project, "main.strudel"), "utf8");
       out({ superdirt: await testSuperDirt(win), audio: await testAudioOut(win) });
+      out({ backup: await testBackup(win) });
 
       if (process.env.TIDALSTEPS_SHOT) {
         // the "name your sounds" dialog, with one name that needs cleaning and one clash with a built-in sound
@@ -207,7 +211,6 @@ function runSelfTest(win) {
         await new Promise((r) => setTimeout(r, 600));
         fs.writeFileSync(process.env.TIDALSTEPS_SHOT.replace(/\.png$/, "-2.png"), (await win.webContents.capturePage()).toPNG());
       }
-      const onDisk = fs.readFileSync(path.join(projects.ROOT, proj.project, "main.strudel"), "utf8");
       out({ projects: proj, mainStrudelMatches: onDisk === 'setcpm(130/4)\n$: s("big_kick:1*4, ~ clap2")', soundFolders:fs.readdirSync(path.join(projects.ROOT, proj.project, "sounds")) });
     } catch (err) {
       out({ error: String(err) });
@@ -231,6 +234,7 @@ function registerProjectIpc() {
   h("importSounds", (name, paths) => projects.importSounds(name, paths));
   h("scanSounds", (paths) => projects.scanSounds(paths));
   h("importGroups", (name, groups) => projects.importGroups(name, groups));
+  h("importData", (name, groups) => projects.importData(name, groups));
   h("renameSound", (name, from, to) => projects.renameSound(name, from, to));
   h("removeSound", (name, sound) => projects.removeSound(name, sound));
   // Opens the Finder picker and returns what was picked; nothing is copied yet.
@@ -322,6 +326,61 @@ async function testSuperDirt(win) {
   };
 }
 
+// Bringing things over from the website: a backup file made the way the website makes one, and
+// sounds left in the app's own browser storage by an earlier version.
+async function testBackup(win) {
+  const result = await win.webContents.executeJavaScript(`(async () => {
+    const $ = (id) => document.getElementById(id);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const welcomeShown = !$("welcomeBar").classList.contains("hidden");
+    const welcomeText = $("welcomeText").textContent.slice(0, 60);
+
+    // a backup like the website's 💾 Back up makes: two finished steps, Free play code, one sound
+    const wav = new Uint8Array(await (await fetch("samples/demo/bd/0.wav")).arrayBuffer());
+    let bin = ""; for (const x of wav) bin += String.fromCharCode(x);
+    const backup = {
+      format: "tidalsteps-backup", version: 1, exported: "2026-12-01T10:00:00.000Z",
+      progress: { lesson: 2, done: { "first-sound": true, "sequence": true }, codes: {}, play: '$: s("webkick*4")', wheel: null },
+      sounds: [{ name: "webkick", files: [{ fileName: "kick.wav", type: "audio/wav", data: btoa(bin) }] }],
+    };
+    const dt = new DataTransfer();
+    dt.items.add(new File([JSON.stringify(backup)], "tidalsteps-backup-2026-12-01.json", { type: "application/json" }));
+    $("backupFile").files = dt.files;
+    $("backupFile").dispatchEvent(new Event("change"));
+    await wait(2500);
+    const restored = {
+      project: $("projectSelect").value,
+      code: $("code").value,
+      projectSounds: [...document.querySelectorAll("#projectSoundList .sound")].map((w) => w.firstChild.textContent),
+      stepsDone: document.querySelectorAll(".lesson-link.done").length,
+      toast: $("toast").textContent,
+      welcomeHidden: $("welcomeBar").classList.contains("hidden"),
+    };
+
+    // a bad file is refused with a clear message
+    const dt2 = new DataTransfer();
+    dt2.items.add(new File(["{}"], "notes.json", { type: "application/json" }));
+    $("backupFile").files = dt2.files;
+    $("backupFile").dispatchEvent(new Event("change"));
+    await wait(400);
+    const badFileMessage = $("message").textContent.trim().slice(0, 80);
+
+    // sounds an earlier version kept in the app's browser storage -> into the project
+    await window.MySounds.add("oldsnare", [new File([wav], "snare.wav", { type: "audio/wav" })]);
+    $("welcomeMoveBtn").click();
+    await wait(1500);
+    const moved = {
+      projectSounds: [...document.querySelectorAll("#projectSoundList .sound")].map((w) => w.firstChild.textContent),
+      leftInBrowserStorage: (await window.MySounds.list()).map((e) => e.name),
+      toast: $("toast").textContent,
+    };
+    return { welcomeShown, welcomeText, restored, badFileMessage, moved };
+  })()`);
+  const dir = path.join(projects.ROOT, result.restored.project, "sounds");
+  result.filesOnDisk = fs.existsSync(dir) ? fs.readdirSync(dir).flatMap((s) => fs.readdirSync(path.join(dir, s)).map((f) => `${s}/${f}`)) : [];
+  return result;
+}
+
 // Outputs, fader, limiter and meter, measured inside the page.
 async function testAudioOut(win) {
   return win.webContents.executeJavaScript(`(async () => {
@@ -349,6 +408,11 @@ async function testAudioOut(win) {
 }
 
 app.whenReady().then(() => {
+  if (!fs.existsSync(path.join(WEB, "index.html"))) {
+    dialog.showErrorBox("TidalSteps isn't built yet", "Run `npm run build` in the project folder (or `npm start` in desktop/, which builds first), then open the app again.");
+    app.quit();
+    return;
+  }
   registerProjectIpc();
   registerDirtIpc();
   protocol.handle(SCHEME, (req) => {

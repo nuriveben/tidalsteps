@@ -1,7 +1,5 @@
 // Tests for the Loop Wheel code model. Run with:  node tests/wheel.test.mjs
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const W = require("../js/wheel.js");
+import * as W from "../js/wheel.js";
 
 let fail = 0;
 const ok = (desc, cond, extra) => { if (cond) console.log(`✓ ${desc}`); else { fail++; console.log(`✗ ${desc}${extra ? "\n    " + extra : ""}`); } };

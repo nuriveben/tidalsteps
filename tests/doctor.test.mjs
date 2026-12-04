@@ -1,7 +1,5 @@
 // Tests for the code doctor. Run with:  node tests/doctor.test.mjs
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const { diagnose, fromTidal } = require("../js/doctor.js");
+import { diagnose, fromTidal } from "../js/doctor.js";
 
 const sounds = new Set(["bd", "sd", "hh", "cp", "arpy", "casio", "piano", "sawtooth", "square", "triangle", "sine", "tabla", "big_kick"]);
 const functions = new Set(["s", "sound", "note", "n", "stack", "setcpm", "setcps", "fast", "slow", "rev", "jux", "every", "room", "gain", "delay", "pan", "lpf", "scale", "degradeBy", "sometimes", "speed"]);

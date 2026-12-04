@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("tidalstepsApp", {
     importSounds: call("importSounds"),
     scanSounds: call("scanSounds"),
     importGroups: call("importGroups"),
+    importData: call("importData"),
     renameSound: call("renameSound"),
     removeSound: call("removeSound"),
     pickPaths: call("pickPaths"),

@@ -7,7 +7,9 @@
   "license": "AGPL-3.0-or-later",
   "main": "main.js",
   "scripts": {
+    "prestart": "npm --prefix .. run build",
     "start": "electron .",
+    "preselftest": "npm --prefix .. run build",
     "selftest": "TIDALSTEPS_OFFLINE=1 TIDALSTEPS_SELFTEST=1 electron ."
   },
   "devDependencies": {
