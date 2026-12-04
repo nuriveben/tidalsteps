@@ -10,9 +10,37 @@
     "prestart": "npm --prefix .. run build",
     "start": "electron .",
     "preselftest": "npm --prefix .. run build",
-    "selftest": "TIDALSTEPS_OFFLINE=1 TIDALSTEPS_SELFTEST=1 electron ."
+    "selftest": "TIDALSTEPS_OFFLINE=1 TIDALSTEPS_SELFTEST=1 electron .",
+    "predist": "npm --prefix .. run build",
+    "dist": "electron-builder --mac --arm64",
+    "predist:test": "npm --prefix .. run build",
+    "dist:test": "electron-builder --mac --arm64 -c.mac.identity=- -c.mac.notarize=false",
+    "selftest:dist": "TIDALSTEPS_OFFLINE=1 TIDALSTEPS_SELFTEST=1 release/mac-arm64/TidalSteps.app/Contents/MacOS/TidalSteps"
+  },
+  "build": {
+    "appId": "org.tidalsteps.app",
+    "productName": "TidalSteps",
+    "copyright": "TidalSteps contributors, AGPL-3.0-or-later",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": [
+      "main.js", "preload.js", "projects.js", "dirt.js", "package.json",
+      { "from": "../dist", "to": "web", "filter": ["**/*", "!**/*.map"] }
+    ],
+    "extraResources": [{ "from": "../LICENSE", "to": "LICENSE" }],
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.music",
+      "icon": "build/icon.png",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "notarize": true
+    },
+    "dmg": { "title": "TidalSteps ${version}" }
   },
   "devDependencies": {
-    "electron": "^45.6.0"
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
   }
 }

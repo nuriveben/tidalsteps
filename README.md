@@ -81,6 +81,20 @@ npm install                            # once, in the project folder (for Vite)
 cd desktop && npm install && npm start # builds the page into dist/, then opens the app
 ```
 
+**Build the app** (Apple silicon), in `desktop/`:
+
+```bash
+npm run dist:test   # release/TidalSteps-<version>-arm64.dmg, signed only for this Mac (ad-hoc)
+npm run dist        # signed with your Developer ID and notarized by Apple: opens on any Mac
+```
+
+`npm run selftest:dist` runs the self-test on the built app. `npm run dist` needs, once per Mac:
+
+1. A **Developer ID Application** certificate in your keychain. In Xcode, open *Settings → Accounts*, pick your team, then *Manage Certificates → + → Developer ID Application*.
+2. A saved notarization login. Make an app-specific password at [account.apple.com](https://account.apple.com) (*Sign-In and Security*), then run the command below and paste the password when it asks:
+   `xcrun notarytool store-credentials TidalSteps --apple-id <your Apple ID> --team-id <your Team ID>`
+3. Then build with `APPLE_KEYCHAIN_PROFILE=TidalSteps npm run dist`.
+
 `npm run selftest` builds the page and starts the app in a throwaway folder with every internet request blocked. It plays every demo sound, imports and renames project sounds, checks autosave and History, sends a pattern to a fake SuperDirt, measures the fader and limiter, switches outputs, restores a backup and moves old sounds into a project, and prints the result.
 
 ### Publish it for free

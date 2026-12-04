@@ -188,7 +188,7 @@ footer { padding-block: 2rem 3rem; border-top: 1px solid var(--line); color: var
     <p class="lede">The plan for turning the in-browser course into a Mac app you can play a gig with: it works offline, keeps your projects as real files, talks to your audio interface, exports WAV and MP3, lets you cue the next loop on headphones before the room hears it, and adds a Loop Wheel as a friendly view of your code. Every loop is code.</p>
     <dl class="meta">
       <div><dt>Updated</dt><dd>2 Dec 2026</dd></div>
-      <div><dt>Stage</dt><dd>Phase 1 · 10 of 10 tasks done · signed test build next</dd></div>
+      <div><dt>Stage</dt><dd>Phase 1 done · Phase 2 (Loop Wheel) next</dd></div>
       <div><dt>1.0 target</dt><dd id="totalWeeks">~20 weeks</dd></div>
       <div><dt>Platform</dt><dd>macOS (Apple silicon + Intel)</dd></div>
     </dl>
@@ -362,7 +362,7 @@ const PHASES = [
       "<b>Demo pack:</b> uzu-drumkit (public domain) for drums, VCSL (CC0) for arpy, bass, piano and toms. Dirt-Samples has no licence. The lessons need new sound names in Phase 1.",
     ],
     done: "every question has a written go / no-go, and you've played with the wheel prototype." },
-  { name: "Mac app foundation", weeks: 3, status: "active",
+  { name: "Mac app foundation", weeks: 3, status: "done",
     goal: "TidalSteps as a real Mac app that needs no internet.",
     tasks: [
       { t: "Electron app shell, with links opening in your normal browser", done: true },
@@ -376,7 +376,7 @@ const PHASES = [
       { t: "Pick a main output (speakers) and a cue output (headphones); safety limiter, master fader and level meter. If the interface is unplugged, sound moves to the Mac's output and comes back when it's plugged in again", done: true },
       { t: "Built-in bridge to your own SuperDirt (no more npx @strudel/osc in a terminal)", done: true },
     ],
-    done: "a signed test build plays a lesson and a free-play tune with Wi-Fi off." },
+    done: "a signed test build plays a lesson and a free-play tune with Wi-Fi off. <b>Met on 4 Dec:</b> TidalSteps 0.1.0 is signed with Developer ID, notarized by Apple and accepted by Gatekeeper, and passes the full self-test with every internet request blocked." },
   { name: "Loop Wheel", weeks: 4, status: "planned",
     goal: "A way to build loop-based tunes by tapping, that always shows the code it writes.",
     tasks: [

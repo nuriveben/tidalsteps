@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- TidalSteps app icon: the wave from the website's logo on a rounded macOS-style tile -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#0b1417"/>
+  <circle cx="512" cy="512" r="300" fill="#16c2a8"/>
+  <path d="M272 560c96-144 168-144 264 0s168 144 264 0" stroke="#0b1417" stroke-width="64" fill="none" stroke-linecap="round" transform="translate(-24 -32)"/>
+</svg>

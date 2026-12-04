@@ -21,7 +21,8 @@ const { makeDirt } = require("./dirt");
 
 const ROOT = path.resolve(__dirname, "..");
 // The page comes from the Vite build. Only these parts of it are served.
-const WEB = path.join(ROOT, "dist");
+// In a packaged app the build is copied next to this file as web/ (see "build" in package.json).
+const WEB = app.isPackaged ? path.join(__dirname, "web") : path.join(ROOT, "dist");
 const SERVED = ["index.html", "assets", "vendor", "samples"];
 const SCHEME = "tidalsteps";
 const START_URL = `${SCHEME}://app/index.html`;
@@ -128,7 +129,7 @@ function runSelfTest(win) {
       const kit = path.join(app.getPath("documents"), "..", "mykit");
       for (const [sound, src] of [["kick", "bd"], ["snare", "sd"]]) {
         fs.mkdirSync(path.join(kit, sound), { recursive: true });
-        for (const f of ["0.wav", "1.wav"]) fs.copyFileSync(path.join(ROOT, "samples/demo", src, f), path.join(kit, sound, `My ${sound} ${f}`));
+        for (const f of ["0.wav", "1.wav"]) fs.copyFileSync(path.join(WEB, "samples/demo", src, f), path.join(kit, sound, `My ${sound} ${f}`));
       }
       selftestPick = [kit]; // the "Add sounds" picker returns this folder instead of opening Finder
       const proj = await win.webContents.executeJavaScript(`(async () => {
