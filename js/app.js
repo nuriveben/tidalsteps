@@ -1017,6 +1017,12 @@ LoopWheel.mount({
   isPlaying: () => state.playing,
   cycle: () => (repl && state.playing ? repl.scheduler.now() : 0),
   projectSounds: () => Object.keys(proj.sounds),
+  // how many samples a sound has (for bd:0, bd:1 …); null if it isn't a list of samples
+  soundCount: (name) => {
+    if (proj.sounds[name]) return proj.sounds[name].length;
+    const m = DEMO_PACK.map[name];
+    return Array.isArray(m) ? m.length : null;
+  },
 });
 
 /* ---------------- audio out: meter, master volume, outputs, limiter ---------------- */

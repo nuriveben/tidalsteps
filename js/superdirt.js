@@ -110,6 +110,12 @@ function controlsFromHap(hap, cps) {
     if (c.delayfeedback === undefined) c.delayfeedback = 0.5;
   }
   if (c.roomsize !== undefined) c.size = window.parseNumeral(c.roomsize);
+  // Loop Wheel writes velocity per hit; SuperDirt's own synths and samples only listen to gain.
+  if (c.velocity !== undefined) {
+    const vel = window.parseNumeral(c.velocity);
+    if (Number.isFinite(vel)) c.gain = (c.gain === undefined ? 1 : window.parseNumeral(c.gain)) * vel;
+    delete c.velocity;
+  }
   if (c.unit === "c" && c.speed != null) c.speed = c.speed / cps;
 
   // SuperDirt only understands numbers and strings

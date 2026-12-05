@@ -105,12 +105,13 @@
           <div class="crumb">Loop Wheel · prototype</div>
           <h1>Build loops on the wheel</h1>
         </div>
-        <p class="wheel-intro">Each ring is an instrument; tap a slice to add a hit. A wheel is one loop, and loops play in a chain.
+        <p class="wheel-intro">Each ring is an instrument; tap a slice to add a hit, and hold it (or right-click) for its volume and sample. A wheel is one loop, and loops play in a chain: drag them to change the order.
           Every loop is code: the wheel and the code below are two views of the same thing, and the code is what plays.</p>
         <div class="wheel-grid">
           <div class="wheel-stage">
             <svg id="wheelSvg" viewBox="-170 -170 340 340" role="group" aria-label="Loop wheel: each ring is an instrument, each slice is a step"></svg>
             <div class="wheel-chain" id="wheelChain" aria-label="Loop chain"></div>
+            <div class="w-pop hidden" id="wheelPop" role="dialog" aria-label="Slice: volume and sample"></div>
           </div>
           <div class="wheel-side">
             <div class="w-row">
@@ -130,7 +131,7 @@
                 <button type="button" class="btn ghost small" id="wheelRemoveLoop">Remove this loop</button>
               </div>
             </div>
-            <p class="w-locked hidden" id="wheelLocked">The code has something the wheel can't draw yet (effects, groups, two sounds in one ring…). It still plays. Undo (Ctrl/⌘+Z) or <b>Reset code</b> to get back to the wheel.</p>
+            <p class="w-locked hidden" id="wheelLocked">The code has something the wheel can't follow (code outside a loop's <code>stack(…)</code>, or a line that runs over two lines). It still plays. A line inside a loop that the wheel can't draw only locks that ring. Undo (Ctrl/⌘+Z) or <b>Reset code</b> to get back to the wheel.</p>
           </div>
         </div>
       </section>
