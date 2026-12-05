@@ -102,7 +102,7 @@
       <!-- Loop Wheel (only in wheel mode) -->
       <section class="wheel-panel hidden" id="wheelPanel">
         <div class="lesson-head">
-          <div class="crumb">Loop Wheel · prototype</div>
+          <div class="crumb">Loop Wheel</div>
           <h1>Build loops on the wheel</h1>
         </div>
         <p class="wheel-intro">Each ring is an instrument; tap a slice to add a hit, and hold it (or right-click) for its volume and sample. A wheel is one loop, and loops play in a chain: drag them to change the order.
@@ -137,15 +137,17 @@
       </section>
 
       <!-- Editor -->
-      <section class="editor-wrap">
+      <section class="editor-wrap" id="editorWrap">
         <div class="editor-bar">
           <button class="btn play" id="playBtn" title="Play / update (Ctrl+Enter)"><span class="ico">▶</span> <span class="txt">Play</span></button>
           <button class="btn stop" id="stopBtn" title="Stop (Ctrl+.)">■ Stop</button>
           <button class="btn ghost" id="resetCodeBtn" title="Put back the original example">↺ Reset code</button>
           <button class="btn ghost" id="helpBtn" title="Look for mistakes in your code">🩺 Help me fix it</button>
+          <button class="btn ghost hidden" id="codeToggleBtn" aria-controls="codeBox">{ } Show the code</button>
           <span class="kbd-hint">Ctrl/⌘ + Enter to play · Ctrl/⌘ + . to stop</span>
         </div>
-        <div class="editor">
+        <p class="folded-note">The wheel is writing code for you as you tap. It's folded away for now: open it any time with <b>{ } Show the code</b>.</p>
+        <div class="editor" id="codeBox">
           <pre class="highlight" aria-hidden="true"><code id="highlight"></code></pre>
           <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code editor"></textarea>
         </div>

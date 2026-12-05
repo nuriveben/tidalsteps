@@ -370,6 +370,11 @@ dfn:hover::after, dfn:focus::after {
 .w-pop-code { margin: 0; color: var(--muted); font-size: .8rem; }
 .w-locked { margin: 0; padding: .7rem .8rem; border: 1px solid rgba(245,177,76,.45); border-radius: 10px; background: rgba(245,177,76,.08); font-size: .9rem; }
 @media (max-width: 900px) { .wheel-grid { grid-template-columns: minmax(0, 1fr); } }
+/* lessons that start on the wheel: the lesson text replaces the wheel's own heading, and the code can be folded away */
+.wheel-panel.in-lesson .lesson-head, .wheel-panel.in-lesson .wheel-intro { display: none; }
+.folded-note { display: none; margin: .2rem 0 0; color: var(--muted); font-size: .9rem; }
+.editor-wrap.folded .folded-note { display: block; }
+.editor-wrap.folded .editor, .editor-wrap.folded #helpBtn, .editor-wrap.folded .kbd-hint { display: none; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1150px) {

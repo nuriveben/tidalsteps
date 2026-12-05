@@ -38,8 +38,13 @@ Lessons live in [`js/lessons.js`](js/lessons.js), in the `LESSONS` array, in the
     if (ctx.events().length >= 6) return true;
     return "Add a few more sounds!";
   },
+  // optional, for lessons on the Loop Wheel (code must be in the wheel's shape, see js/wheel.js):
+  // wheel: true,       shows the wheel above the code
+  // codeHidden: true,  folds the code away until the learner opens it
 }
 ```
+
+Progress is saved by `id`, so you can add a lesson anywhere in the list. `npm test` checks that every lesson has all its fields and that wheel lessons draw on the wheel.
 
 ### What `check(ctx)` gets
 
@@ -49,6 +54,7 @@ Lessons live in [`js/lessons.js`](js/lessons.js), in the `LESSONS` array, in the
 | `ctx.events(from, to)`   | Sounds that **start** between cycle `from` and `to` (default `0, 1`). Each is `{ value, begin, end }`, where `value` has fields like `s`, `n`, `note`, `gain`, `pan`, `cutoff` |
 | `ctx.sounds(from, to)`   | A `Set` of the sound names (`s`) in that span                                     |
 | `ctx.strings()`          | Every quoted string in the code (the mini-notation)                              |
+| `ctx.wheel()`            | The loops as the Loop Wheel reads them (`{ bpm, loops: [{ name, repeat, rings }] }`), or `null` |
 
 Check what the pattern **does** (with `events`) instead of matching exact text, so creative answers also pass.
 

@@ -14,6 +14,10 @@
  *   goal      the challenge, in one or two sentences (HTML)
  *   hints     list of hints, revealed one at a time (HTML)
  *   check(ctx) returns true when the challenge is solved, or a short friendly message when it is not.
+ *   wheel     optional: true shows the Loop Wheel above the code (the code must be in the wheel's shape, see js/wheel.js)
+ *   codeHidden optional: true folds the code away until the learner opens it (for the first wheel steps)
+ *
+ * Progress is saved by id, so lessons can be added anywhere in the list.
  *
  * ctx (what check() receives):
  *   ctx.code              the learner's code (comments removed)
@@ -21,6 +25,7 @@
  *                         Each item: { value: {s, note, n, ...}, begin, end }
  *   ctx.sounds(from, to)  a Set of the sound names (s) that play in that span
  *   ctx.strings()         every "quoted" piece of text in the code
+ *   ctx.wheel()           the loops as the Loop Wheel reads them ({ bpm, loops }), or null
  */
 
 export const GLOSSARY = {
@@ -41,14 +46,233 @@ export const GLOSSARY = {
   cpm: "Cycles per minute — how fast the music goes. More cycles per minute means faster music.",
 };
 
+// Where each hit of one sound lands in a cycle, as a row of steps: "1001" for hits at 0 and 3/4.
+function hitRow(ctx, name, steps) {
+  const row = new Array(steps).fill(0);
+  for (const e of ctx.events()) {
+    if (e.value.s !== name) continue;
+    const k = Math.round(e.begin * steps);
+    if (Math.abs(e.begin * steps - k) < 1e-6 && k >= 0 && k < steps) row[k] = 1;
+  }
+  return row.join("");
+}
+const WHEEL_TIP = `<div class="tip">This chapter starts on the <b>Loop Wheel</b>. Tap a slice to add a hit, tap it again to take it away. Press the round button in the middle to play and stop.</div>`;
+
 export const LESSONS = [
+  /* ---------------- 0 · Start on the wheel ---------------- */
+  {
+    id: "wheel-tap",
+    chapter: "0 · Start on the wheel",
+    title: "Tap a beat",
+    wheel: true,
+    codeHidden: true,
+    body: `
+      <p>Welcome! You're going to make music. No experience needed, and for now no typing either.</p>
+      <p>Below is the <b>Loop Wheel</b>. It goes round and round like a clock, and the white hand shows where you are. One turn of the wheel is one [[cycle]], about 2 seconds.</p>
+      <p>The ring is one instrument, here a <b>bass drum</b> (<code>bd</code>). It's cut into 4 slices. A lit slice is a hit: when the hand passes it, you hear a kick.</p>
+      ${WHEEL_TIP}
+    `,
+    code: `setcpm(120/4)
+
+const A = stack(
+  s("bd ~ ~ ~"),
+)
+
+$: A`,
+    tidal: `setcps (120/60/4)
+
+d1 $ stack [s "bd ~ ~ ~"]`,
+    tidalNote: "In Tidal, stack [ … ] plays patterns together, like the rings on the wheel.",
+    goal: `Light up <b>all 4 slices</b> of the kick ring, so the kick plays on every beat. Dancers call this “four on the floor”.`,
+    hints: [
+      `Tap each dark slice of the ring once. Lit slices are hits.`,
+      `Press the round ▶ in the middle of the wheel to hear it while you tap.`,
+    ],
+    check(ctx) {
+      const n = hitRow(ctx, "bd", 4).split("").filter((x) => x === "1").length;
+      if (n >= 4) return true;
+      return n ? `I hear ${n} kick${n === 1 ? "" : "s"} per turn. Light ${4 - n} more slice${4 - n === 1 ? "" : "s"}!` : "I can't hear the kick. Tap a slice of the ring to light it.";
+    },
+  },
+
+  {
+    id: "wheel-rings",
+    chapter: "0 · Start on the wheel",
+    title: "More rings, more instruments",
+    wheel: true,
+    codeHidden: true,
+    body: `
+      <p>Every ring is one instrument, and they all play at the same time. Now there are three:</p>
+      <ul>
+        <li>the kick (<code>bd</code>) on the inside, already playing four on the floor,</li>
+        <li>a <b>snare drum</b> (<code>sd</code>) in the middle, with 8 slices,</li>
+        <li>a <b>hi-hat</b> (<code>hh</code>) on the outside, also with 8 slices.</li>
+      </ul>
+      <p>8 slices means each slice is half a beat. So beat 1 is slice 1, beat 2 is slice 3, beat 3 is slice 5, and beat 4 is slice 7.</p>
+      <div class="tip">You can change a ring's instrument and its number of slices on the right, next to its colour. Hover over a slice to see which one it is.</div>
+    `,
+    code: `setcpm(120/4)
+
+const A = stack(
+  s("bd*4"),
+  s("~ ~ ~ ~ ~ ~ ~ ~"),  // sd
+  s("~ ~ ~ ~ ~ ~ ~ ~"),  // hh
+)
+
+$: A`,
+    tidal: `setcps (120/60/4)
+
+d1 $ stack [s "bd*4", s "~ ~ ~ ~ ~ ~ ~ ~", s "~ ~ ~ ~ ~ ~ ~ ~"]`,
+    tidalNote: "Each ring is one pattern in the stack. ~ is an empty slice.",
+    goal: `Put the <b>snare on beats 2 and 4</b> (slices 3 and 7 of the middle ring), and give the hi-hat <b>at least 4 hits</b>.`,
+    hints: [
+      `The middle ring is the snare. Count the slices clockwise from the top: tap slice 3 and slice 7.`,
+      `The outer ring is the hi-hat. Tap any 4 of its slices, or all 8 for a busy beat.`,
+    ],
+    check(ctx) {
+      const sd = hitRow(ctx, "sd", 8);
+      if (sd[2] !== "1" || sd[6] !== "1") return "The snare should be on slices 3 and 7 of the middle ring (beats 2 and 4).";
+      const hh = hitRow(ctx, "hh", 16).split("").filter((x) => x === "1").length;
+      if (hh < 4) return `The hi-hat has ${hh} hit${hh === 1 ? "" : "s"}. Give it at least 4.`;
+      return true;
+    },
+  },
+
+  {
+    id: "wheel-spread",
+    chapter: "0 · Start on the wheel",
+    title: "Spread it out, play it soft",
+    wheel: true,
+    codeHidden: true,
+    body: `
+      <p>Two tricks that make a beat feel alive.</p>
+      <p><b>Spread the hits.</b> The <b>∴</b> button next to a ring spreads its hits as evenly as it can. 3 hits over 8 slices gives a bouncy rhythm you hear all over the world, from Cuban music to pop. This idea has a name: a [[euclidean]] rhythm. Press ∴ again and the pattern turns by one slice.</p>
+      <p><b>Play some hits softer.</b> <b>Hold</b> a slice (or right-click it) to open its settings. Turn the volume down and that hit plays softer, and the slice looks fainter. Real drummers never hit every note equally hard.</p>
+      <p>In the same panel, <b>Sample</b> picks another recording of the same instrument: most drums come with a few.</p>
+    `,
+    code: `setcpm(120/4)
+
+const A = stack(
+  s("bd*4"),
+  s("~ ~ sd ~ ~ ~ sd ~"),
+  s("hh*8"),
+  s("~ ~ ~ ~ ~ ~ ~ ~"),  // rim
+)
+
+$: A`,
+    tidal: `setcps (120/60/4)
+
+d1 $ stack [s "bd*4", s "~ ~ sd ~ ~ ~ sd ~", s "hh*8", s "~ ~ ~ ~ ~ ~ ~ ~"]`,
+    goal: `Give the outer <b>rim</b> ring 3 hits spread evenly (use <b>∴</b>), and make <b>at least one hi-hat hit softer</b>.`,
+    hints: [
+      `Tap any 3 slices of the outer ring, then press its ∴ button on the right.`,
+      `Hold a slice of the hi-hat ring (the third ring) for a moment, or right-click it, then drag the Volume slider down.`,
+    ],
+    check(ctx) {
+      const rim = hitRow(ctx, "rim", 8);
+      const ok = ["10010010", "00100101", "01001010", "10100100", "01001001", "10010100", "00101001", "01010010"];
+      const n = rim.split("").filter((x) => x === "1").length;
+      if (n !== 3) return `The rim ring has ${n} hit${n === 1 ? "" : "s"}. Give it exactly 3.`;
+      if (!ok.includes(rim)) return "The rim has 3 hits, but they aren't spread evenly yet. Press its ∴ button.";
+      const soft = ctx.events().some((e) => e.value.s === "hh" && e.value.velocity !== undefined && e.value.velocity < 1);
+      if (!soft) return "Now hold one hi-hat slice (or right-click it) and turn its volume down.";
+      return true;
+    },
+  },
+
+  {
+    id: "wheel-code",
+    chapter: "0 · Start on the wheel",
+    title: "Open the code",
+    wheel: true,
+    body: `
+      <p>All this time the wheel has been writing <b>code</b> for you. The code is now open below the wheel. Each ring is one line:</p>
+      <ul>
+        <li><code>s("bd*4")</code> is the kick ring: the sound <code>bd</code>, 4 times.</li>
+        <li><code>s("~ ~ sd ~ ~ ~ sd ~")</code> is the snare ring: 8 slices, and <code>~</code> is an empty slice (a [[rest]]).</li>
+        <li><code>.velocity("1 .5 1 .5 …")</code> sets how hard each hit plays: 1 is full, .5 is half.</li>
+        <li><code>stack( … )</code> plays the rings together, and <code>const A =</code> gives the loop a name.</li>
+        <li><code>$: A</code> means “play loop A”, and <code>setcpm(120/4)</code> sets the speed: 120 beats per minute.</li>
+      </ul>
+      <p>It works both ways: tap the wheel and the code changes, type in the code and the wheel changes. The code is what you hear.</p>
+      <div class="tip">If you type something the wheel can't draw, like <code>s("hh*8").room(0.5)</code>, that ring shows a 🔒. It still plays, just like the code says.</div>
+    `,
+    code: `setcpm(120/4)
+
+const A = stack(
+  s("bd*4"),
+  s("~ ~ sd ~ ~ ~ sd ~"),
+  s("hh*8").velocity("1 .5 1 .5 1 .5 1 .5"),
+  s("rim ~ ~ rim ~ ~ rim ~"),
+)
+
+$: A`,
+    tidal: `setcps (120/60/4)
+
+d1 $ stack [s "bd*4", s "~ ~ sd ~ ~ ~ sd ~", s "hh*8" # gain "1 0.8 1 0.8 1 0.8 1 0.8", s "rim ~ ~ rim ~ ~ rim ~"]`,
+    tidalNote: "Tidal with SuperDirt uses # gain for how loud each hit is.",
+    goal: `<b>Type</b> a new ring into the code: a clap (<code>cp</code>) on a new line inside the <code>stack( … )</code>. Watch a new ring appear on the wheel.`,
+    hints: [
+      `Click at the end of the line <code>s("rim ~ ~ rim ~ ~ rim ~"),</code> and press Enter for a new line.`,
+      `Type <code>s("~ cp ~ cp"),</code> with the comma at the end, then press ▶ Play.`,
+    ],
+    check(ctx) {
+      if (!ctx.sounds().has("cp")) return "I can't hear a clap yet. Add a line like s(\"~ cp ~ cp\"), inside the stack.";
+      if (!ctx.wheel()) return "The clap plays, but the wheel can't read the code. Is the new line inside the stack( … ), with a comma at the end?";
+      return true;
+    },
+  },
+
+  {
+    id: "wheel-chain",
+    chapter: "0 · Start on the wheel",
+    title: "Two loops, one tune",
+    wheel: true,
+    body: `
+      <p>A tune is more than one loop going round. Under the wheel is the <b>chain</b>: the loops in the order they play.</p>
+      <p>Press <b>+ Add loop</b>. It makes loop <b>B</b>, a copy of the loop you're on. Change B a little (take the kick away, or add hits), and the code gets a new line at the bottom:</p>
+      <p><code>$: arrange([4, A], [2, B])</code></p>
+      <p>That means: play A 4 times, then B 2 times, then start again. Change the numbers with <b>times</b> on the right, and drag the loops in the chain to change the order.</p>
+      <div class="tip">This is plain Strudel code. Copy it into <a href="https://strudel.cc" target="_blank" rel="noopener">strudel.cc</a> and it plays exactly the same.</div>
+    `,
+    code: `setcpm(120/4)
+
+const A = stack(
+  s("bd*4"),
+  s("~ ~ sd ~ ~ ~ sd ~"),
+  s("hh*8").velocity("1 .5 1 .5 1 .5 1 .5"),
+  s("~ cp ~ cp"),
+)
+
+$: A`,
+    tidal: `setcps (120/60/4)
+
+let a = stack [s "bd*4", s "~ ~ sd ~ ~ ~ sd ~", s "hh*8" # gain "1 0.8 1 0.8 1 0.8 1 0.8", s "~ cp ~ cp"]
+
+d1 $ a`,
+    tidalNote: "A chain like arrange([4, A], [2, B]) is cat [a, a, a, a, b, b] in Tidal: cat plays one cycle of each in turn.",
+    goal: `Make a <b>second loop</b> that sounds different from the first, so your tune plays A, then B.`,
+    hints: [
+      `Press <b>+ Add loop</b> under the wheel. You're now editing loop B.`,
+      `Change B so you can hear the switch: tap some slices off or on, or pick another instrument for a ring.`,
+    ],
+    check(ctx) {
+      const m = ctx.wheel();
+      if (!m) return "The wheel can't read the code right now. Press ↺ Reset code to start this step again.";
+      if (m.loops.length < 2) return "There's only one loop. Press + Add loop under the wheel.";
+      const key = (l) => JSON.stringify(l.rings.filter((r) => !r.comment).map((r) => (r.raw !== undefined ? [r.raw, r.mute] : [r.s, r.steps, r.n, r.vel, r.mute])));
+      if (new Set(m.loops.map(key)).size < 2) return "Loop B is still an exact copy of A. Change a few of its slices so you can hear the switch.";
+      return true;
+    },
+  },
+
   /* ------------------------------------------------------------------ */
   {
     id: "first-sound",
     chapter: "1 · First sounds",
     title: "Hello, sound!",
     body: `
-      <p>Welcome! You are going to make music by typing short lines of text. No experience needed — we'll go one small step at a time.</p>
+      <p>Now you'll write the code yourself, one short line at a time. (Skipped the wheel chapter? Welcome! No experience needed: we'll go one small step at a time.)</p>
       <p>The box below has one line of code in it:</p>
       <p><code>s("bd")</code></p>
       <ul>
@@ -653,6 +877,18 @@ d5 $ jux rev $ every 4 rev $ n (scale "minor" "0 [2 4] <6 7> 4")
     },
   },
 ];
+
+// Which lesson to open from saved progress ({ lesson, lessonId }). Saves from before the
+// wheel chapter only have a number, counted over the lessons that don't use the wheel.
+export function lessonIndex(p) {
+  if (p && typeof p.lessonId === "string") {
+    const i = LESSONS.findIndex((l) => l.id === p.lessonId);
+    if (i >= 0) return i;
+  }
+  const old = LESSONS.filter((l) => !l.wheel);
+  const k = p && Number.isInteger(p.lesson) ? p.lesson : -1;
+  return k >= 0 && k < old.length ? LESSONS.indexOf(old[k]) : 0;
+}
 
 /* Sounds shown in the Sound library: the bundled demo pack (js/demopack.js) and the built-in synths. */
 export const SOUNDS = [

@@ -3,7 +3,7 @@
  * Audio is made by Strudel (@strudel/web, loaded from vendor/ as a plain script),
  * the official JavaScript port of TidalCycles.
  */
-import { LESSONS, GLOSSARY, SOUNDS } from "./lessons.js";
+import { LESSONS, GLOSSARY, SOUNDS, lessonIndex } from "./lessons.js";
 import { DEMO_PACK } from "./demopack.js";
 import { toTidal, stripComments } from "./tidal.js";
 import { SuperDirt } from "./superdirt.js";
@@ -28,7 +28,7 @@ $: n("0 2 4 <7 9>").scale("A:minor pentatonic").s("triangle").delay(0.3)`;
 const saved = load();
 const state = {
   mode: "learn",
-  lesson: Math.min(saved.lesson || 0, LESSONS.length - 1),
+  lesson: lessonIndex(saved),
   done: saved.done || {},
   codes: saved.codes || {},
   play: saved.play || PLAY_DEFAULT,
@@ -50,7 +50,7 @@ function load() {
 }
 function save() {
   localStorage.setItem(STORE_KEY, JSON.stringify({
-    lesson: state.lesson, done: state.done, codes: state.codes, play: state.play, wheel: state.wheel, output: state.output,
+    lesson: state.lesson, lessonId: LESSONS[state.lesson].id, done: state.done, codes: state.codes, play: state.play, wheel: state.wheel, output: state.output,
   }));
   projectSave();
 }
@@ -325,11 +325,14 @@ function setCode(code) {
   updateTidal();
 }
 
+// The Loop Wheel shows in wheel mode, and in lessons that start on the wheel.
+const wheelOn = () => state.mode === "wheel" || (state.mode === "learn" && !!LESSONS[state.lesson].wheel);
+
 let saveTimer;
 editor.addEventListener("input", () => {
   errLine = -1;
   refreshEditor();
-  if (state.mode === "wheel") LoopWheel.codeChanged(editor.value);
+  if (wheelOn()) LoopWheel.codeChanged(editor.value);
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     if (state.mode === "learn") state.codes[LESSONS[state.lesson].id] = editor.value;
@@ -365,11 +368,22 @@ $("resetCodeBtn").onclick = () => {
   const code = state.mode === "learn" ? LESSONS[state.lesson].code : state.mode === "wheel" ? LoopWheel.defaultCode() : PLAY_DEFAULT;
   setCode(code);
   if (state.mode === "learn") delete state.codes[LESSONS[state.lesson].id];
-  else if (state.mode === "wheel") { state.wheel = code; LoopWheel.codeChanged(code); }
+  else if (state.mode === "wheel") state.wheel = code;
   else state.play = code;
+  if (wheelOn()) LoopWheel.codeChanged(code);
   save();
   if (state.playing) play();
 };
+
+// Lessons that start on the wheel keep the code folded away until you open it.
+function foldCode(folded) {
+  $("editorWrap").classList.toggle("folded", folded);
+  const b = $("codeToggleBtn");
+  b.textContent = folded ? "{ } Show the code" : "Hide the code";
+  b.setAttribute("aria-expanded", String(!folded));
+  if (!folded) refreshEditor();
+}
+$("codeToggleBtn").onclick = () => foldCode(!$("editorWrap").classList.contains("folded"));
 
 /* ---------------- visualiser ---------------- */
 const canvas = $("viz");
@@ -529,8 +543,15 @@ function openLesson(i) {
   $("hintBtn").classList.toggle("hidden", !l.hints.length);
   $("feedback").className = "feedback hidden";
   $("nextBtn").classList.toggle("hidden", !state.done[l.id] || i === LESSONS.length - 1);
+  $("checkBtn").textContent = l.wheel ? "Check my beat" : "Check my code";
   hideMessage();
   setCode(state.codes[l.id] ?? l.code);
+  const panel = $("wheelPanel");
+  panel.classList.toggle("hidden", !l.wheel);
+  panel.classList.toggle("in-lesson", !!l.wheel);
+  if (l.wheel) LoopWheel.codeChanged(editor.value);
+  $("codeToggleBtn").classList.toggle("hidden", !l.codeHidden);
+  foldCode(!!l.codeHidden);
   save();
   renderNav();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -594,6 +615,7 @@ function makeCtx(code, pat) {
   const clean = stripComments(code);
   return {
     code: clean,
+    wheel: () => LoopWheel.parse(code), // the loops as the wheel sees them, or null
     events,
     sounds: (from, to) => new Set(events(from, to).map((e) => e.value.s).filter(Boolean)),
     strings: () => (clean.match(/"[^"]*"|'[^']*'|`[^`]*`/g) || []).map((s) => s.slice(1, -1)),
@@ -871,6 +893,9 @@ function setMode(mode) {
   $("challengePanel").classList.toggle("hidden", mode !== "learn");
   $("playPanel").classList.toggle("hidden", mode !== "play");
   $("wheelPanel").classList.toggle("hidden", mode !== "wheel");
+  $("wheelPanel").classList.remove("in-lesson");
+  $("codeToggleBtn").classList.add("hidden");
+  foldCode(false);
   hideMessage();
   if (mode === "play") setCode(state.play);
   else if (mode === "wheel") {
@@ -913,7 +938,7 @@ $("resetProgress").onclick = () => {
 /* ---------------- backup and restore (website <-> Mac app, or between computers) ---------------- */
 const WELCOME_KEY = "tidalsteps.welcomed";
 const progressNow = () => ({
-  lesson: state.lesson, done: state.done, codes: state.codes,
+  lesson: state.lesson, lessonId: LESSONS[state.lesson].id, done: state.done, codes: state.codes,
   play: state.mode === "play" ? editor.value : state.play,
   wheel: state.mode === "wheel" ? editor.value : state.wheel,
 });
@@ -937,7 +962,7 @@ async function restoreBackup(file) {
   const n = b.sounds.length;
   if (!APP && !confirm(`Restore this backup${b.exported ? " from " + new Date(b.exported).toLocaleDateString() : ""}?\n\nFinished steps are added to yours. Your Free play code is replaced by the backup's${n ? `, and ${n} sound${n === 1 ? "" : "s"} with the same name are replaced` : ""}.`)) return;
   try {
-    Object.assign(state, mergeLessons(state, b.progress));
+    Object.assign(state, mergeLessons(state, b.progress, lessonIndex));
     if (b.progress.wheel && (!state.wheel || state.wheel === LoopWheel.defaultCode())) state.wheel = b.progress.wheel;
     let where;
     if (APP) {

@@ -27,7 +27,7 @@ function fromB64(s) {
   return out;
 }
 
-// progress = what app.js saves: { lesson, done, codes, play, wheel, output }
+// progress = what app.js saves: { lesson, lessonId, done, codes, play, wheel, output }
 export async function makeBackup(progress) {
   const sounds = [];
   let entries = [];
@@ -69,6 +69,7 @@ export async function readBackup(file) {
   const str = (s) => (typeof s === "string" ? s : null);
   const progress = {
     lesson: Number.isInteger(p.lesson) && p.lesson >= 0 ? p.lesson : 0,
+    lessonId: str(p.lessonId),
     done: Object.fromEntries(Object.entries(obj(p.done)).filter(([, v]) => v === true)),
     codes: Object.fromEntries(Object.entries(obj(p.codes)).filter(([, v]) => typeof v === "string")),
     play: str(p.play),
@@ -92,11 +93,12 @@ export async function readBackup(file) {
 }
 
 // Lessons: finished steps from both; for each step your own edited code wins over the backup's.
-export function mergeLessons(current, incoming) {
+// indexOf turns a saved position ({ lesson, lessonId }) into a lesson number.
+export function mergeLessons(current, incoming, indexOf = (p) => p.lesson) {
   const haveProgress = Object.keys(current.done || {}).length > 0;
   return {
     done: { ...incoming.done, ...current.done },
     codes: { ...incoming.codes, ...current.codes },
-    lesson: haveProgress ? current.lesson : incoming.lesson,
+    lesson: haveProgress ? current.lesson : indexOf(incoming),
   };
 }

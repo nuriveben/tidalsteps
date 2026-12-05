@@ -4,14 +4,14 @@
 
 TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://tidalcycles.org) and algorithmic music. You don't need any coding experience, and you don't need to install anything. Open the page, press Play, and start making music.
 
-- **20 short steps** in 7 chapters, from your first drum hit to a full track
+- **25 short steps** in 8 chapters, from your first drum hit to a full track. The first chapter starts on the Loop Wheel with no typing, then opens the code it wrote
 - **Learn by doing.** Every step has a small challenge that the app checks for you, with hints if you get stuck
 - **See what you hear.** A live picture shows every sound in the cycle as it plays
 - **Plain-language explanations.** Words like *cycle* or *pattern* show a short explanation when you hover over them
 - **Friendly error messages.** "There's no sound called 'bdx'" instead of a stack trace
 - **Code doctor.** When code doesn't work, TidalSteps marks the problem line, explains the likely mistake and offers a one-click **🔧 Fix it** (undo with Ctrl/⌘+Z). It catches missing quotes and brackets, typos in function and sound names (`fsat` → `fast`, `sdd` → `sd`), missing dots and commas, decimal commas (`0,5` → `0.5`), curly quotes, notes written with `s()`, patterns that need `$:`, and even TidalCycles code pasted in (`d1 $ s "bd" # room 0.3` → `$: s("bd").room(0.3)`). The **🩺 Help me fix it** button checks your code any time. It's rule-based and works offline
 - **Built for real Tidal.** Each step shows the same code in TidalCycles (Haskell) syntax, and your own code is translated automatically, so you can take it to Tidal + SuperCollider when you're ready
-- **Loop Wheel** (prototype): each ring is an instrument, each slice a step, each wheel a loop, and loops play in a chain. Every loop is code: the wheel reads and writes `const A = stack(s("…"), …)` and `$: arrange([4, A], [2, B])` in the editor, and the code is what plays
+- **Loop Wheel:** each ring is an instrument, each slice a step, each wheel a loop, and loops play in a chain. Hold a slice for its volume and sample, press ∴ to spread hits evenly, drag loops to reorder them. A line the wheel can't draw shows as a locked ring that still plays. Every loop is code: the wheel reads and writes `const A = stack(s("…"), …)` and `$: arrange([4, A], [2, B])` in the editor, and the code is what plays
 - **Free play mode** with a sound library, auto-save, share links and download
 - **Works offline.** A small set of free demo sounds comes built in (drums, piano, arpy, bass, toms); everything else is your own sounds
 - **Your own sounds.** Upload WAV/MP3/OGG/FLAC/M4A files, or drop them on the Sound library, give them a name, and use them like any built-in sound: `s("mykick:0 mykick:1")`. Files stay in your browser and are never uploaded to a server
@@ -119,7 +119,7 @@ js/mysounds.js    learners' own samples, saved in the browser (IndexedDB)
 js/backup.js      💾 Back up / 📂 Restore: progress, code and sounds in one file
 js/doctor.js      code doctor: finds common mistakes and suggests fixes
 js/wheel.js       Loop Wheel: reads and writes loop code as rings and slices
-tests/            run with: npm test
+tests/            run with: npm test (code doctor, Loop Wheel, lessons)
 docs/             roadmap for the Mac app (roadmap.html) and Phase 0 results (phase0.md)
 spikes/           Phase 0 experiments (offline render, Electron audio tests)
 js/demopack.js    names of the bundled demo sounds
