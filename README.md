@@ -6,6 +6,8 @@ TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://t
 
 **▶ Try it: [nuriveben.github.io/tidalsteps](https://nuriveben.github.io/tidalsteps/)**
 
+![The Loop Wheel in TidalSteps: four coloured rings (kick, snare, arpy, hi-hat) cut into slices, two loops in a chain below, and the code the wheel writes underneath](docs/screenshot-wheel.png)
+
 - **25 short steps** in 8 chapters, from your first drum hit to a full track. The first chapter starts on the Loop Wheel with no typing, then opens the code it wrote
 - **Learn by doing.** Every step has a small challenge that the app checks for you, with hints if you get stuck
 - **See what you hear.** A live picture shows every sound in the cycle as it plays
@@ -54,16 +56,16 @@ It's plain HTML, CSS and JavaScript (ES modules). [Vite](https://vite.dev) runs 
 npm install
 npm run dev      # http://localhost:5173, reloads as you edit
 npm run build    # dist/: the finished site, also what the Mac app loads
-npm test         # code doctor and Loop Wheel tests
+npm test         # code doctor, Loop Wheel and lesson tests
 ```
 
 You can also skip npm: browsers run the modules as they are, so `node scripts/serve.mjs` (or any static file server) and http://localhost:5173 work too.
 
 No internet connection is needed. Strudel is stored in `vendor/`, and the sounds come from the small demo pack in `samples/demo/` plus the sounds you upload.
 
-### Mac app (in progress)
+### Mac app (build it yourself for now)
 
-The same app also runs as a Mac app that works fully offline. In the app, Free play works with **projects**: folders in `~/Documents/TidalSteps`.
+The same app also runs as a Mac app that works fully offline. There's no download yet: a signed build will appear under [Releases](https://github.com/nuriveben/tidalsteps/releases) when it's ready. Until then you can run or build it from this folder (steps below), on a Mac with Apple silicon. In the app, Free play works with **projects**: folders in `~/Documents/TidalSteps`.
 
 ```
 ~/Documents/TidalSteps/My first project/
@@ -122,7 +124,8 @@ js/backup.js      💾 Back up / 📂 Restore: progress, code and sounds in one 
 js/doctor.js      code doctor: finds common mistakes and suggests fixes
 js/wheel.js       Loop Wheel: reads and writes loop code as rings and slices
 tests/            run with: npm test (code doctor, Loop Wheel, lessons)
-docs/             roadmap for the Mac app (roadmap.html) and Phase 0 results (phase0.md)
+docs/             roadmap (roadmap.html), Phase 0 results (phase0.md), README screenshot
+.github/          website deploy and test workflows, issue and pull request templates
 spikes/           Phase 0 experiments (offline render, Electron audio tests)
 js/demopack.js    names of the bundled demo sounds
 js/app.js         editor, audio engine, visualiser, progress, checks (the entry module)
@@ -133,9 +136,23 @@ scripts/serve.mjs tiny local web server (if you don't want npm)
 vite.config.js    the build: bundles js/ and css/, copies vendor/ and samples/ into dist/
 ```
 
+## Known limits
+
+TidalSteps is young. Things that don't work yet, so you're not surprised:
+
+- **Tidal translation of Loop Wheel code.** The 🌊 Tidal panel can't translate `const A = stack(…)` and `arrange(…)` yet. Each wheel lesson shows a hand-written Tidal version instead.
+- **No Mac download yet.** See [Mac app](#mac-app-build-it-yourself-for-now) above; Apple silicon only for now.
+- **SuperDirt and the wheel's volume per hit.** `.velocity(…)` is sent to SuperDirt as `gain`. This hasn't been tested with a real SuperDirt setup yet.
+- **Safari and SuperDirt.** Safari may block a website from talking to SuperDirt on `localhost`; use Chrome, Edge or Firefox for that mode.
+- **Your progress lives in one browser.** Use **💾 Back up** to move it to another browser or computer.
+
+The roadmap ([`docs/roadmap.html`](docs/roadmap.html): download it and open it in a browser) lists what's coming next: export to WAV and MP3, a gig mode with cueing on headphones, and MIDI knobs.
+
 ## Contributing
 
-Lessons are plain data in [`js/lessons.js`](js/lessons.js), so you can add or improve a lesson without knowing how the rest of the app works. See [CONTRIBUTING.md](CONTRIBUTING.md). Translations, new lessons, better explanations and bug reports are all welcome.
+Lessons are plain data in [`js/lessons.js`](js/lessons.js), so you can add or improve a lesson without knowing how the rest of the app works. See [CONTRIBUTING.md](CONTRIBUTING.md). Translations, new lessons, better explanations and bug reports are all welcome: use the [issue forms](https://github.com/nuriveben/tidalsteps/issues/new/choose).
+
+Everyone taking part is asked to follow the [code of conduct](CODE_OF_CONDUCT.md). Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Credits and license
 

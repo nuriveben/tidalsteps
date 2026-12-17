@@ -1,0 +1,25 @@
+name: Lesson idea or better explanation
+description: Suggest a new step, or a clearer way to explain an existing one
+labels: [lessons]
+body:
+  - type: markdown
+    attributes:
+      value: Lessons are plain data in `js/lessons.js`, so you can also send a pull request. See CONTRIBUTING.md.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should the step teach, or what was confusing in an existing step?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example code
+      description: A small pattern that shows the idea.
+      render: javascript
+  - type: textarea
+    id: challenge
+    attributes:
+      label: The challenge (optional)
+      description: What would the learner do, and how could the app check it by listening to the pattern?

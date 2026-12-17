@@ -1,0 +1,40 @@
+name: Something doesn't work
+description: A bug, a confusing message, or a lesson that won't pass
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting! Small reports are welcome too. If you're stuck on a lesson, say which step it is.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: Your code
+      description: Paste the code from the editor, if it's about code.
+      render: javascript
+  - type: input
+    id: step
+    attributes:
+      label: Which lesson step? (if any)
+      placeholder: "e.g. Step 3: Spread it out, play it soft"
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where are you using TidalSteps?
+      options:
+        - Website (nuriveben.github.io/tidalsteps)
+        - Mac app
+        - Running it myself from the code
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      placeholder: "e.g. Chrome 140 on Windows 11, or Safari on an iPad"
