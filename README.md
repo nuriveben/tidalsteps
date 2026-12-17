@@ -4,6 +4,8 @@
 
 TidalSteps is a free, open-source, in-browser course for [TidalCycles](https://tidalcycles.org) and algorithmic music. You don't need any coding experience, and you don't need to install anything. Open the page, press Play, and start making music.
 
+**▶ Try it: [nuriveben.github.io/tidalsteps](https://nuriveben.github.io/tidalsteps/)**
+
 - **25 short steps** in 8 chapters, from your first drum hit to a full track. The first chapter starts on the Loop Wheel with no typing, then opens the code it wrote
 - **Learn by doing.** Every step has a small challenge that the app checks for you, with hints if you get stuck
 - **See what you hear.** A live picture shows every sound in the cycle as it plays
@@ -101,7 +103,7 @@ npm run dist        # signed with your Developer ID and notarized by Apple: open
 
 Because it's a static site, you can host it anywhere for free:
 
-- **GitHub Pages:** push the folder to a GitHub repo, then go to *Settings → Pages → Deploy from branch*
+- **GitHub Pages:** this repo already does it. [`.github/workflows/website.yml`](.github/workflows/website.yml) runs the tests, builds `dist/` and publishes it every time `main` changes. In a fork, turn it on once in *Settings → Pages → Source: GitHub Actions*. Pull requests run the tests too ([`tests.yml`](.github/workflows/tests.yml))
 - **Netlify / Cloudflare Pages / Codeberg Pages:** drag and drop the folder, or connect the repo
 
 The folder works as it is. For a smaller, faster site, run `npm run build` and publish `dist/` instead.

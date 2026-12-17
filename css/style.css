@@ -91,6 +91,8 @@ a { color: var(--accent); }
 .welcome-bar p { margin: 0; flex: 1 1 22rem; }
 .welcome-bar .row-btns { margin: 0; }
 .link-btn { background: none; border: 0; color: var(--muted); font: inherit; font-size: .8rem; cursor: pointer; text-decoration: underline; padding: 0; }
+.source-note { margin: 0; color: var(--muted); font-size: .78rem; }
+.source-note a { color: var(--muted); }
 
 /* ---------- lesson ---------- */
 .lesson-head h1 { margin: .1rem 0 .4rem; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.2; }
